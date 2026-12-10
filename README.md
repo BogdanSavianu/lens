@@ -41,26 +41,34 @@ it. Zoom the screenshot, step through the list with ↑ and ↓, and turn on the
 
 ## Install
 
-Needs a Mac with Xcode and [uv](https://docs.astral.sh/uv/). Lens checks for everything else and offers to install
-it.
+Install [uv](https://docs.astral.sh/uv/) and Xcode yourself; `lens setup` installs the rest.
 
 ```sh
-uv tool install git+https://github.com/BogdanSavianu/lens.git   # puts `lens` on your PATH
-lens doctor                    # checks what Lens needs; at a terminal, offers to install what's missing
+curl -LsSf https://astral.sh/uv/install.sh | sh                 # uv, if you don't have it
+uv tool install git+https://github.com/BogdanSavianu/lens.git   # Lens, and the Python it needs (see below)
+lens doctor                    # checks everything below; at a terminal, offers to install what's missing
 lens setup --yes               # or installs it all without asking (for agents and scripts)
 ```
 
 Or, to work on Lens itself: `git clone`, `uv sync`, then `uv tool install --editable .`.
 
-What `lens doctor` checks:
-- Xcode: installed, selected, first launch done;
-- an iOS simulator runtime;
-- the Swift compiler;
-- Homebrew and [AXe](https://github.com/cameroncooke/AXe), which reads the simulator's accessibility tree;
-- for folding or rotating screens: Device Hub running, and Accessibility allowed.
+Everything Lens needs:
 
-Each check says why Lens needs it and how to install it. Xcode comes from the App Store, and Accessibility is a
-switch only you can turn on. For those two, Lens opens the right place and says what to do.
+| What | Why | Who installs it |
+|---|---|---|
+| A Mac (tested on macOS 27, Apple silicon; the Mac app needs macOS 15 or later) | the simulator, Vision and the Mac app are macOS only | — |
+| Xcode (tested with 27.2; the Mac app needs Swift 6.2, so Xcode 26 at least) | the simulator, `simctl`, `xcodebuild`, the Swift compiler (Lens compiles two small helpers and the Mac app on your Mac) and `git` | you, from the App Store; `lens doctor` opens its page |
+| Xcode's first launch | `simctl` and `xcodebuild` refuse to run until Xcode's licence and components are set up | `lens setup` (`sudo xcodebuild -runFirstLaunch`, asks for your password) |
+| An iOS simulator runtime | Lens runs your app on a simulator | `lens setup` (`xcodebuild -downloadPlatform iOS`, about 8 GB) |
+| uv | installs Lens and runs it | you (the line above) |
+| Python 3.12 or later, numpy, scipy, Pillow, PyYAML | Lens itself is Python | uv: it downloads its own Python when the Mac has no suitable one (macOS's `python3` is 3.9), about 200 MB with the packages |
+| Homebrew | installs AXe | `lens setup` (Homebrew's own installer, asks for your password) |
+| [AXe](https://github.com/cameroncooke/AXe) | reads the simulator's accessibility tree, and taps and types for scenes that need steps | `lens setup` (`brew install cameroncooke/axe/axe`) |
+| Device Hub running *(folding or rotating screens only)* | Lens folds and rotates the simulator with its buttons | comes with Xcode 27; `lens setup` opens it |
+| Accessibility permission *(folding or rotating screens only)* | macOS lets an app press another app's buttons only once you allow it | you: `lens device grant` says which app to switch on and opens the setting |
+
+`lens doctor` checks each of these, says why Lens needs it, and gives the command that installs it. Xcode and the
+Accessibility permission are the two only you can do; for those, Lens opens the right place and says what to do.
 
 ## Use it on your app
 
