@@ -243,8 +243,12 @@ def cmd_judge(args, out: Out) -> int:
                                  if (d / "shot.png").exists()]
     caps = [{"id": c["id"], "ok": c["ok"], **({"error": c["error"]} if not c["ok"] else {})} for c in caps]
     only = set(args.rule) if args.rule else None
-    results = [judge_folder(run / c["id"], cfg, only) for c in caps if c["ok"]]
-    report = RR.build(run, cfg.name, results, caps, args.fail_on or cfg.fail_on, {"rejudged": True, "rules": args.rule})
+    # with --rule, the judgement is shown but not saved: the run keeps its full report
+    results = [judge_folder(run / c["id"], cfg, only, save=not only) for c in caps if c["ok"]]
+    report = RR.build(run, cfg.name, results, caps, args.fail_on or cfg.fail_on, {"rejudged": True, "rules": args.rule},
+                      save=not only)
+    if only:
+        out.log("judged with some rules only: shown, not saved (the run keeps its full report)")
     out.data(_report_view(report, args), RR.summary_lines(report, args.limit or 20))
     return report["exit_code"]
 

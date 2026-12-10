@@ -33,8 +33,9 @@ def _ignored(f: R.Finding, scene: SceneModel, cfg_scene: Scene | None, ignores: 
     return None
 
 
-def judge_folder(folder: Path, config: Config | None, only: set[str] | None = None) -> dict:
-    """Judges one capture folder and writes findings.json and annotated.png beside it."""
+def judge_folder(folder: Path, config: Config | None, only: set[str] | None = None, save: bool = True) -> dict:
+    """Judges one capture folder and writes findings.json and annotated.png beside it (unless save is False: a
+    judgement by some rules only must not replace the full one)."""
     scene = SceneModel.load(folder)
     cfg_scene = config.scenes.get(scene.scene) if config else None
     findings, crashed = R.run_rules(scene, config.rules if config else {}, cfg_scene.rules if cfg_scene else {}, only)
@@ -49,6 +50,8 @@ def judge_folder(folder: Path, config: Config | None, only: set[str] | None = No
               "ignored": [{**f.to_json(), "why_ignored": w} for f, w in ignored],
               "crashed_rules": crashed,
               "measured": {"elements": len(scene.elements), "visible": len(scene.visible()), "ocr_texts": len(scene.texts)}}
+    if not save:
+        return result
     (folder / "findings.json").write_text(json.dumps(result, indent=1))
     annotate(folder / "shot.png", scene.scale, [f for f, _ in kept], folder / "annotated.png")
     return result

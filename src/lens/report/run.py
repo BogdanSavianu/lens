@@ -48,7 +48,8 @@ def resolve(runs: Path, which: str | None) -> Path:
     return d.resolve()
 
 
-def build(run: Path, project: str, results: list[dict], captures: list[dict], fail_on: str, args: dict) -> dict:
+def build(run: Path, project: str, results: list[dict], captures: list[dict], fail_on: str, args: dict,
+          save: bool = True) -> dict:
     by_id = {r["id"]: r for r in results}
     scenes = []
     for c in captures:
@@ -70,7 +71,8 @@ def build(run: Path, project: str, results: list[dict], captures: list[dict], fa
               "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "verdict": verdict, "exit_code": code,
               "fail_on": fail_on, "counts": counts, "scenes": scenes, "findings": findings,
               "ignored": sum(len(r["ignored"]) for r in results), "crashed_rules": crashed, "args": args}
-    (run / "run.json").write_text(json.dumps(report, indent=1))
+    if save:
+        (run / "run.json").write_text(json.dumps(report, indent=1))
     return report
 
 
