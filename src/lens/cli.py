@@ -89,6 +89,8 @@ def cmd_doctor(args, out: Out) -> int:
         if cfg.device.uses_devicehub:
             from .device import devicehub as DH
             st = DH.status()
+            if "trusted" in (st.get("error") or ""):
+                DH.ask_for_access()
             checks.append({"check": "Device Hub", "ok": not st.get("error"), "warn_only": True,
                            "detail": st.get("error") or f"{len(st.get('buttons', []))} buttons",
                            **({"hint": DH._grant_hint()} if "trusted" in (st.get("error") or "") else {})})
@@ -347,7 +349,7 @@ def cmd_device(args, out: Out) -> int:
     res = DH.status() if args.action == "status" else DH.grant() if args.action == "grant" \
         else DH.press(args.button) if args.action == "press" else DH.run("select", args.button)
     if args.action == "grant":
-        out.data(res, ["already trusted" if res.get("trusted") else "macOS was asked to list it; the pane is open",
+        out.data(res, ["already allowed" if res.get("trusted") else "opened Accessibility in System Settings",
                        "  " + res["hint"]])
         return PASS
     lines = [f"trusted: {res.get('trusted')}  locked: {res.get('locked')}  Device Hub pid: {res.get('pid') or 'not running'}"]
@@ -356,6 +358,7 @@ def cmd_device(args, out: Out) -> int:
     if res.get("error"):
         lines.append(f"error: {res['error']}")
         if "trusted" in res["error"]:
+            DH.ask_for_access()
             lines.append("  " + DH._grant_hint())
     if res.get("pressed"):
         lines.append(f"pressed {res['pressed']}")

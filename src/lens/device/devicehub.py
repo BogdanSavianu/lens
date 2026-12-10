@@ -73,7 +73,8 @@ def run(*args: str, timeout: float = 30) -> dict:
     if p.returncode != 0 or out.get("error"):
         err = out.get("error", f"exit {p.returncode}")
         if "not trusted" in err:
-            raise EnvironmentProblem("Device Hub can't be driven: this process isn't trusted for Accessibility",
+            ask_for_access()
+            raise EnvironmentProblem("Device Hub can't be driven: Lens isn't allowed to use Accessibility yet",
                                      hint=_grant_hint())
         if "locked" in err:
             raise EnvironmentProblem("Device Hub can't be driven while the Mac's screen is locked",
@@ -96,17 +97,54 @@ def status() -> dict:
 PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 
 
+WHY = ("Lens folds and rotates the simulator by pressing the Fold and Rotate buttons in Xcode's Device Hub, the "
+       "way you would with the mouse. macOS only lets a program press another app's buttons once you allow it under "
+       "Accessibility. Lens uses this for Device Hub alone: it never reads or presses anything in other apps.")
+ASKED = CACHE.parent / "accessibility-asked"
+QUIET_FOR = 600      # seconds between asks, so repeated runs don't keep opening windows
+
+
+def _open_settings(who: str) -> None:
+    name = Path(who).name if who else "the app that runs Lens"
+    subprocess.run(["osascript", "-e", "on run argv", "-e",
+                    'display notification (item 1 of argv) with title "Lens needs Accessibility" '
+                    'subtitle ("Switch on " & item 2 of argv)', "-e", "end run", WHY, name],
+                   capture_output=True, timeout=10)
+    subprocess.run(["open", PANE])
+    if who:
+        subprocess.run(["open", "-R", who])        # show it in Finder, to drag into the list if + can't pick it
+
+
+def ask_for_access(force: bool = False, log=None) -> bool:
+    """Explains why Lens needs Accessibility and opens the place to allow it: a notification with the reason, the
+    Accessibility pane, and the app to switch on shown in Finder. Asked at most once every ten minutes, and never in
+    CI or with LENS_NO_OPEN=1. Returns whether it opened anything."""
+    import sys
+    if not force and (os.environ.get("CI") or os.environ.get("LENS_NO_OPEN")):
+        return False
+    if not force and ASKED.exists() and time.time() - ASKED.stat().st_mtime < QUIET_FOR:
+        return False
+    subprocess.run([str(binary()), "grant"], capture_output=True, text=True, timeout=30, env=_env())  # lists it
+    who = responsible_program()
+    (log or (lambda m: print(m, file=sys.stderr)))(
+        f"lens: {WHY}\n  Opening System Settings → Privacy & Security → Accessibility: switch on "
+        f"{Path(who).name if who else 'the app that runs Lens'}"
+        + (f" ({who}, shown in Finder: drag it into the list if + can't pick it)" if who else "")
+        + ". Then run again.")
+    _open_settings(who)
+    ASKED.parent.mkdir(parents=True, exist_ok=True)
+    ASKED.touch()
+    return True
+
+
 def grant() -> dict:
-    """Asks macOS to add whatever runs Lens to Accessibility (switched off), opens that pane, and returns what to
-    switch on. A program in a hidden folder (Claude Code's) can't be picked from the + dialog without ⌘⇧G."""
-    p = subprocess.run([str(binary()), "grant"], capture_output=True, text=True, timeout=30, env=_env())
+    """`lens device grant`: always explains and opens, whatever the last ask."""
+    p = subprocess.run([str(binary()), "status"], capture_output=True, text=True, timeout=30, env=_env())
     res = json.loads(p.stdout or "{}")
     if not res.get("trusted"):
-        subprocess.run(["open", PANE])
-        who = responsible_program()
-        if who:
-            subprocess.run(["open", "-R", who])    # show it in Finder, to drag into the list
+        ask_for_access(force=True)
     res["hint"] = _grant_hint()
+    res["why"] = WHY
     return res
 
 
@@ -130,13 +168,13 @@ class DeviceState:
             press(FOLDS[want_fold])
             self.fold = want_fold
             time.sleep(4)          # the window resizes and the app lays out again
-        target = TURNS[rotate or "none"]
-        while self.turns != target:
-            step = 1 if (target - self.turns) % 4 in (1, 2) else -1
-            button = "Rotate Right" if step == 1 else "Rotate Left"
-            self.log(f"device: {button}")
-            press(button)
-            self.turns += step
+        # Device Hub has only "Rotate Right" (Xcode 27.2): every turn is a quarter clockwise, so going back upright
+        # from right takes three more
+        target = TURNS[rotate or "none"] % 4
+        while self.turns % 4 != target:
+            self.log("device: Rotate Right")
+            press("Rotate Right")
+            self.turns += 1
             time.sleep(3)
 
     def rest(self) -> None:
