@@ -32,18 +32,37 @@ def binary() -> Path:
     return exe
 
 
+def _exe(pid: int) -> str:
+    import ctypes
+    buf = ctypes.create_string_buffer(4096)
+    n = ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidpath(pid, buf, 4096)
+    return buf.value.decode() if n > 0 else ""
+
+
+def responsible_program() -> str:
+    """The program macOS checks for Accessibility: walking up from Lens, the first app bundle or Claude Code binary.
+    A background Claude Code session keeps the version it started with (2.1.339 while 2.1.340 was the newest)."""
+    pid, last = os.getppid(), ""
+    for _ in range(30):
+        if pid <= 1:
+            break
+        exe = _exe(pid)
+        if ".app/" in exe:
+            return exe[: exe.index(".app/") + 4]
+        if "/claude/versions/" in exe:
+            return exe
+        last = exe or last
+        p = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True)
+        pid = int(p.stdout.strip() or 0)
+    return last
+
+
 def _grant_hint() -> str:
-    """Which program macOS wants in Accessibility: the app that started Lens, not Lens."""
-    host = os.environ.get("TERM_PROGRAM") or ""
-    claude = sorted(Path.home().glob(".local/share/claude/versions/*"), key=lambda p: p.stat().st_mtime)
-    if os.environ.get("CLAUDECODE") and claude:
-        who = f"Claude Code's current binary, {claude[-1]} (each update is a new file to grant)"
-    elif host:
-        who = f"the terminal running Lens ({host})"
-    else:
-        who = "the app that runs Lens"
-    return (f"`lens device grant` opens System Settings → Privacy & Security → Accessibility; switch on {who}. "
-            "If it isn't listed, press +, then ⌘⇧G and paste the path")
+    who = responsible_program() or "the app that runs Lens"
+    extra = (" (a plain program, not an app: the + dialog may grey it out, so drag it from the Finder window "
+             "`lens device grant` opens into the list; each Claude Code version is a new file)") \
+        if "/claude/versions/" in who else ""
+    return (f"System Settings → Privacy & Security → Accessibility: switch on {who}{extra}")
 
 
 def _env() -> dict:
@@ -91,6 +110,9 @@ def grant() -> dict:
     res = json.loads(p.stdout or "{}")
     if not res.get("trusted"):
         subprocess.run(["open", PANE])
+        who = responsible_program()
+        if who and ".app" not in who:
+            subprocess.run(["open", "-R", who])    # show it in Finder, to drag into the list
     res["hint"] = _grant_hint()
     return res
 
