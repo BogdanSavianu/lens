@@ -31,8 +31,8 @@ def _run(cmd: list[str], timeout: float = 120, check: bool = True, env: dict | N
 
 
 TOOL_HINTS = {
-    "xcrun": "install Xcode and run `sudo xcode-select -s /Applications/Xcode.app`",
-    "axe": "install AXe: `brew install cameroncooke/axe/axe`",
+    "xcrun": "`lens setup` installs what's missing (Xcode itself comes from the App Store)",
+    "axe": "`lens setup` installs it (`brew install cameroncooke/axe/axe`)",
 }
 
 # simctl's content size names, for looks.<name>.content_size
@@ -231,12 +231,6 @@ def trace_dylib() -> Path:
              timeout=180)
         _run(["codesign", "-f", "-s", "-", str(out)], check=False)
     return out
-
-
-def tools() -> dict[str, str | None]:
-    """Where each tool Lens needs is, or None."""
-    return {"xcrun": shutil.which("xcrun"), "axe": shutil.which("axe"), "swiftc": shutil.which("swiftc"),
-            "ffmpeg": shutil.which("ffmpeg")}
 
 
 def run_hook(command: str, cwd: Path, timeout: float = 90) -> None:

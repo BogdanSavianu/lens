@@ -65,45 +65,85 @@ def cmd_init(args, out: Out) -> int:
     return PASS
 
 
+def _project_config(args):
+    try:
+        return _load(args), None
+    except LensError as e:
+        return None, e
+
+
 def cmd_doctor(args, out: Out) -> int:
-    from .device.simulator import Simulator, tools
-    checks = []
-    t = tools()
-    for name, path in t.items():
-        checks.append({"check": f"tool {name}", "ok": bool(path), "detail": path or "not found"})
+    """Checks every requirement and the project. At a terminal, offers to install what's missing."""
+    from . import setup as S
+    cfg, cfg_error = _project_config(args)
+    reqs = S.requirements(cfg)
+    rows = S.check(reqs)
+    missing = [r for r in rows if not r["ok"]]
+    if missing and S.can_ask() and not args.json and not args.no_input:
+        out.log(f"{len(missing)} thing(s) Lens needs are missing.")
+        S.install(reqs, out.log, assume_yes=False, ask=True)
+        rows = S.check(reqs)
+    checks = list(rows)
     try:
         from .model import ocr
         ocr.binary()
         checks.append({"check": "OCR tool (Vision)", "ok": True, "detail": "compiled"})
     except LensError as e:
         checks.append({"check": "OCR tool (Vision)", "ok": False, "detail": e.message})
-    try:
-        cfg = _load(args)
+    if cfg_error:
+        checks.append({"check": "lens.yml", "ok": False, "detail": cfg_error.message, "hint": cfg_error.hint})
+    else:
+        from .device.simulator import Simulator
         checks.append({"check": "lens.yml", "ok": True,
                        "detail": f"{cfg.root / C.FILENAME}: {len(cfg.scenes)} scenes, {len(cfg.looks)} looks"})
         try:
             sim = Simulator.find(cfg.device.simulator)
             checks.append({"check": "simulator", "ok": True, "detail": f"{sim.name} {sim.runtime} ({sim.state})"})
         except LensError as e:
-            checks.append({"check": "simulator", "ok": False, "detail": e.message})
-        if cfg.device.uses_devicehub:
-            from .device import devicehub as DH
-            st = DH.status()
-            if "trusted" in (st.get("error") or ""):
-                DH.ask_for_access()
-            checks.append({"check": "Device Hub", "ok": not st.get("error"), "warn_only": True,
-                           "detail": st.get("error") or f"{len(st.get('buttons', []))} buttons",
-                           **({"hint": DH._grant_hint()} if "trusted" in (st.get("error") or "") else {})})
+            checks.append({"check": "simulator", "ok": False, "detail": e.message, "hint": e.hint})
         if cfg.app.path:
             p = cfg.root / cfg.app.path
-            checks.append({"check": "app build", "ok": p.exists(), "detail": str(p)})
-    except LensError as e:
-        checks.append({"check": "lens.yml", "ok": False, "detail": e.message, "hint": e.hint})
-    ok = all(c["ok"] or c.get("warn_only") for c in checks)
-    out.data({"ok": ok, "checks": checks},
-             [("✓ " if c["ok"] else "! " if c.get("warn_only") else "✗ ") + f"{c['check']}: {c['detail']}"
-              + (f"\n    hint: {c['hint']}" if c.get("hint") else "") for c in checks])
+            checks.append({"check": "app build", "ok": p.exists(), "detail": str(p),
+                           **({} if p.exists() else {"hint": "`lens run --build`" if cfg.app.build else
+                                                     "build the app, or set app.build in lens.yml"})})
+    ok = all(c["ok"] or c.get("optional") for c in checks)
+    lines = []
+    for c in checks:
+        lines.append(("✓ " if c["ok"] else "! " if c.get("optional") else "✗ ") + f"{c['check']}: {c['detail']}")
+        if not c["ok"]:
+            if c.get("why"):
+                lines.append(f"    why: {c['why']}")
+            if c.get("install"):
+                lines.append(f"    install: {c['install']}" + (f"  ({c['install_note']})" if c.get("install_note") else ""))
+            if c.get("manual"):
+                lines.append(f"    {c['manual']}")
+            if c.get("hint"):
+                lines.append(f"    hint: {c['hint']}")
+    if any(not c["ok"] and (c.get("install") or c.get("manual")) for c in checks):
+        lines.append("`lens setup` installs what's missing (`lens setup --yes` without asking)")
+    out.data({"ok": ok, "checks": checks}, lines)
     return PASS if ok else 4
+
+
+def cmd_setup(args, out: Out) -> int:
+    """Installs what Lens needs: asks at a terminal, installs everything with --yes, else lists the commands."""
+    from . import setup as S
+    cfg, _ = _project_config(args)
+    reqs = S.requirements(cfg)
+    ask = S.can_ask() and not args.no_input
+    if not args.yes and not ask:
+        rows = [r for r in S.check(reqs) if not r["ok"]]
+        out.data({"missing": rows, "hint": "run `lens setup --yes` to install them"},
+                 [f"✗ {r['check']}: {r['install'] or r['manual']}" for r in rows]
+                 + (["run `lens setup --yes` to install them"] if rows else ["everything Lens needs is installed"]))
+        return PASS if not rows else 4
+    results = S.install(reqs, out.log, assume_yes=args.yes, ask=ask)
+    left = [r for r in S.check(reqs) if not r["ok"]]
+    out.data({"results": results, "missing": left},
+             [f"{r['result']}: {r['check']} — {r['detail']}" for r in results]
+             + (["everything Lens needs is installed"] if not left else
+                [f"still missing: {', '.join(r['check'] for r in left)}"]))
+    return PASS if not left else 4
 
 
 def cmd_scenes(args, out: Out) -> int:
@@ -401,7 +441,11 @@ def parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True, metavar="command")
 
     sub.add_parser("init", parents=[common], help="write a starter lens.yml here")
-    sub.add_parser("doctor", parents=[common], help="check tools, simulator, OCR and lens.yml")
+    r = sub.add_parser("doctor", parents=[common], help="check what Lens needs; at a terminal, offer to install it")
+    r.add_argument("--no-input", action="store_true", help="never ask, only report")
+    r = sub.add_parser("setup", parents=[common], help="install what Lens needs (Xcode pieces, AXe, Device Hub access)")
+    r.add_argument("--yes", "-y", action="store_true", help="install everything missing without asking")
+    r.add_argument("--no-input", action="store_true", help="never ask, only list the commands")
     sub.add_parser("scenes", parents=[common], help="list the scenes in lens.yml")
     r = sub.add_parser("rules", parents=[common], help="list the rules, or explain one")
     r.add_argument("id", nargs="?")
@@ -450,7 +494,7 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
-COMMANDS = {"init": cmd_init, "doctor": cmd_doctor, "scenes": cmd_scenes, "rules": cmd_rules, "run": cmd_run,
+COMMANDS = {"init": cmd_init, "doctor": cmd_doctor, "setup": cmd_setup, "scenes": cmd_scenes, "rules": cmd_rules, "run": cmd_run,
             "judge": cmd_judge, "report": cmd_report, "runs": cmd_runs, "prove": cmd_prove, "fixture": cmd_fixture,
             "ui": cmd_ui, "schema": cmd_schema, "discover": cmd_discover, "device": cmd_device}
 

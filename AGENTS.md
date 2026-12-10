@@ -9,14 +9,18 @@ problems a person would see: unreadable text, overlaps, clipping, `nil` on scree
 - **Exit codes:** `0` pass · `1` findings at or above `fail_on` · `2` couldn't judge (a scene never appeared, a rule
   crashed: a failed check, never a pass) · `3` lens.yml is wrong · `4` a tool, simulator or build is missing ·
   `64` bad command line. Errors print `{"error": {"type", "code", "message", "hint"}}` on stdout when JSON.
-- **Never interactive.** No prompts, ever. Long steps (`--build`, a full run) take minutes; say so before starting.
+- **Asks only at a terminal.** `lens doctor` and `lens setup` offer to install what's missing when stdin and stderr
+  are a terminal; piped or with `--no-input`, nothing asks. An agent runs `lens doctor --json`, and with the person's
+  OK, `lens setup --yes` (some installs download gigabytes or ask for a password: say which first). Long steps
+  (`--build`, a full run) take minutes; say so before starting.
 - **Schemas:** `lens schema report`, `lens schema finding`, `lens schema config`.
 - **Small output:** `--summary` (verdict, counts, path), `--fields verdict,counts`, `--limit N`, `--severity error`.
 
 ## The loop
 
 ```sh
-lens doctor --json                              # once: tools, simulator, lens.yml, build
+lens doctor --json                              # once: what's installed, simulator, lens.yml, build
+lens setup --yes                                # only if doctor reports something missing, and the person agrees
 lens run --changed --json --summary             # the scenes your edit touched (git diff against HEAD)
 lens report --json --severity error --limit 20  # what failed
 # fix, then:
@@ -47,3 +51,14 @@ changing code for a finding.
 `src/lens/cli.py` (commands) · `capture.py` (simulator → capture folders) · `judge.py` · `rules/` (built-in rules;
 a project adds its own under `rule_paths`) · `model/` (the scene model: elements, OCR, colour) · `discover.py` ·
 `device/` (simctl, AXe, the trace dylib) · `ui/` (the web UI) · `fixtures/` (proofs) · `tests/` (pytest).
+
+## Working on Lens itself
+
+- **A new program means a new requirement.** Whenever Lens starts running a program it didn't before (a CLI, a
+  Homebrew tool, an Xcode tool, a model's CLI for the AI review), add it to `PROGRAMS` in `src/lens/setup.py`, and,
+  unless macOS ships it, a `Requirement` there: why Lens needs it, how to check it, and the command that installs it.
+  `tests/test_setup.py` fails on a call to a program missing from `PROGRAMS`; it can't see a program run through a
+  variable, so check by hand when adding one that way. A permission or a running app Lens depends on (Accessibility,
+  Device Hub) is a requirement too.
+- **Prove a rule change** with `lens prove` before and after, and give every new rule a fixture it must flag and one
+  it must pass.

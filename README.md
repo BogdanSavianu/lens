@@ -21,14 +21,20 @@ FAIL  1 scene(s), 5 error(s), 14 warning(s), 4 ignored
 
 ## Install
 
-Needs macOS with Xcode (simctl, swiftc), [AXe](https://github.com/cameroncooke/AXe) and [uv](https://docs.astral.sh/uv/).
+Needs macOS and [uv](https://docs.astral.sh/uv/). Lens checks for everything else and offers to install it.
 
 ```sh
-brew install cameroncooke/axe/axe
 git clone <this repo> lens && cd lens && uv sync
 uv tool install --editable .     # puts `lens` on your PATH
-lens doctor                      # checks the tools, compiles the OCR helper
+lens doctor                      # checks what Lens needs; at a terminal, offers to install what's missing
+lens setup --yes                 # or install it all without asking (an agent's or a script's way)
 ```
+
+What it checks: Xcode (installed and selected, first launch done), an iOS simulator runtime, the Swift compiler,
+Homebrew and [AXe](https://github.com/cameroncooke/AXe); and, for projects with folding or rotating screens, Device
+Hub running and Accessibility allowed. Each comes with why Lens needs it and the command that installs it. Xcode
+itself comes from the App Store and Accessibility is a switch only you can turn on, so for those Lens opens the right
+place and says what to do.
 
 ## Start on an app
 
@@ -57,7 +63,7 @@ or orientation (the iPhone Duo's closed screen, turned sideways). A run captures
 | `lens prove` | Runs every rule against its fixtures: bad screens it must flag, good ones it must pass |
 | `lens fixture <capture> <name>` | Turns a capture into a fixture |
 | `lens rules [id]` | Lists the rules, or explains one |
-| `lens doctor`, `lens scenes`, `lens schema report\|config\|finding`, `lens init` | |
+| `lens doctor`, `lens setup`, `lens scenes`, `lens schema report\|config\|finding`, `lens init` | |
 
 Output is text in a terminal and JSON when piped (`--json`/`--text` to choose). Exit codes: **0** pass, **1**
 findings at or above `fail_on`, **2** couldn't judge (a scene didn't open, a rule crashed), **3** config,
