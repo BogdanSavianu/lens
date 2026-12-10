@@ -40,28 +40,21 @@ def _exe(pid: int) -> str:
 
 
 def responsible_program() -> str:
-    """The program macOS checks for Accessibility: walking up from Lens, the first app bundle or Claude Code binary.
-    A background Claude Code session keeps the version it started with (2.1.339 while 2.1.340 was the newest)."""
-    pid, last = os.getppid(), ""
-    for _ in range(30):
-        if pid <= 1:
-            break
-        exe = _exe(pid)
-        if ".app/" in exe:
-            return exe[: exe.index(".app/") + 4]
-        if "/claude/versions/" in exe:
-            return exe
-        last = exe or last
-        p = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True)
-        pid = int(p.stdout.strip() or 0)
-    return last
+    """The program macOS checks for Accessibility: the process responsible for Lens, as macOS itself counts it (the
+    terminal app, e.g. Rex Server or iTerm, not the shell or Claude Code inside it). An app bundle when there is one."""
+    import ctypes
+    try:
+        f = ctypes.CDLL("/usr/lib/libSystem.B.dylib").responsibility_get_pid_responsible_for_pid
+        f.restype, f.argtypes = ctypes.c_int, [ctypes.c_int]
+        exe = _exe(f(os.getpid()))
+    except (AttributeError, OSError):
+        exe = ""
+    return exe[: exe.index(".app/") + 4] if ".app/" in exe else exe
 
 
 def _grant_hint() -> str:
     who = responsible_program() or "the app that runs Lens"
-    extra = (" (a plain program, not an app: the + dialog may grey it out, so drag it from the Finder window "
-             "`lens device grant` opens into the list; each Claude Code version is a new file)") \
-        if "/claude/versions/" in who else ""
+    extra = " (if + can't pick it, drag it from the Finder window `lens device grant` opens into the list)"
     return (f"System Settings → Privacy & Security → Accessibility: switch on {who}{extra}")
 
 
@@ -111,7 +104,7 @@ def grant() -> dict:
     if not res.get("trusted"):
         subprocess.run(["open", PANE])
         who = responsible_program()
-        if who and ".app" not in who:
+        if who:
             subprocess.run(["open", "-R", who])    # show it in Finder, to drag into the list
     res["hint"] = _grant_hint()
     return res
