@@ -269,7 +269,8 @@ def cmd_runs(args, out: Out) -> int:
         if d.is_symlink() or not (d / "run.json").exists():
             continue
         r = json.loads((d / "run.json").read_text())
-        rows.append({"run": d.name, "verdict": r["verdict"], "counts": r["counts"], "scenes": len(r["scenes"])})
+        rows.append({"run": d.name, "verdict": r["verdict"], "counts": r["counts"], "scenes": len(r["scenes"]),
+                     "path": str(d.resolve()), "finished_at": r.get("finished_at")})
     rows = rows[: args.limit or 20]
     out.data(rows, [f"{r['run']}  {r['verdict']:<12} {r['scenes']:>3} scenes  "
                     f"{r['counts']['error']}E {r['counts']['warn']}W {r['counts']['info']}i" for r in rows])
@@ -417,6 +418,15 @@ def cmd_ui(args, out: Out) -> int:
     return PASS
 
 
+def cmd_app(args, out: Out) -> int:
+    """Opens the Mac app on this project (building it the first time)."""
+    from .appbundle import open_app
+    cfg = C.load(Path(args.config) if args.config else None)
+    app = open_app(cfg.root / C.FILENAME, out.log)
+    out.data({"app": str(app), "project": str(cfg.root)}, f"opened Lens on {cfg.name}")
+    return PASS
+
+
 def cmd_schema(args, out: Out) -> int:
     from .schema import SCHEMAS
     if args.name not in SCHEMAS:
@@ -490,7 +500,8 @@ def parser() -> argparse.ArgumentParser:
     r = sub.add_parser("device", parents=[common], help="Device Hub: status, grant access, press a button, select a device")
     r.add_argument("action", choices=["status", "grant", "press", "select"])
     r.add_argument("button", nargs="?", help='a button ("Rotate Right", "Open", "Closed") or a device name')
-    r = sub.add_parser("ui", parents=[common], help="open the local web UI")
+    sub.add_parser("app", parents=[common], help="open the Lens Mac app on this project")
+    r = sub.add_parser("ui", parents=[common], help="open the results in a browser instead")
     r.add_argument("--port", type=int, default=7357)
     r.add_argument("--no-open", action="store_true")
     r = sub.add_parser("schema", parents=[common], help="print a JSON schema: report, config, finding")
@@ -500,7 +511,7 @@ def parser() -> argparse.ArgumentParser:
 
 COMMANDS = {"init": cmd_init, "doctor": cmd_doctor, "setup": cmd_setup, "scenes": cmd_scenes, "rules": cmd_rules, "run": cmd_run,
             "judge": cmd_judge, "report": cmd_report, "runs": cmd_runs, "prove": cmd_prove, "fixture": cmd_fixture,
-            "ui": cmd_ui, "schema": cmd_schema, "discover": cmd_discover, "device": cmd_device}
+            "ui": cmd_ui, "app": cmd_app, "schema": cmd_schema, "discover": cmd_discover, "device": cmd_device}
 
 
 def main(argv: list[str] | None = None) -> int:

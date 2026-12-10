@@ -44,7 +44,7 @@ lens init                                       # writes a starter lens.yml
 lens discover ios --probe -o lens.draft.yml     # finds the app's launch arguments and drafts scenes
 lens doctor                                     # checks lens.yml, the simulator and the build
 lens run --build                                # builds, installs, captures every scene, judges them
-lens ui                                         # opens the results in a browser
+lens app                                        # opens the results in the Lens Mac app (`lens ui`: in a browser)
 ```
 
 A **scene** is one screen in one state, opened by launch arguments (`-openDetail workout`), a deep link, or a few
@@ -58,7 +58,8 @@ or orientation (the iPhone Duo's closed screen, turned sideways). A run captures
 | `lens run` | Captures and judges. `--scene`, `--look`, `--screen`, `--rule` narrow it; `--changed [REF]` runs only the scenes whose `files:` changed; `--build`/`--install` |
 | `lens judge [run]` | Re-runs the rules on a run's captures without the simulator (after changing a rule or an ignore) |
 | `lens report [run]` / `lens runs` | Prints a run's report, lists runs |
-| `lens ui` | The web UI: runs, a grid of scenes with findings boxed, each scene with its findings, element frames and OCR |
+| `lens app` | The Mac app (SwiftUI, built on your Mac the first time, about a minute): runs in a sidebar; issues grouped in plain words, each with a crop of the screenshot zoomed on the spot; every screen with numbered pins; one screen with the chosen finding spotlit (zoomable, ↑↓ to step), Copy for agent, and Run / Re-judge buttons that call this CLI |
+| `lens ui` | The same results as a web page in a browser |
 | `lens discover [src]` | Finds launch arguments, identifiers and URL schemes; drafts scenes. `--probe` picks each scene's `ready` on the simulator; `--trace` runs the app with a tracer that logs every settings key it reads |
 | `lens prove` | Runs every rule against its fixtures: bad screens it must flag, good ones it must pass |
 | `lens fixture <capture> <name>` | Turns a capture into a fixture |
