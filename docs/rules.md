@@ -17,6 +17,14 @@ settings; `lens rules <id>` explains one.
 | `layout.near-miss` | info | Left edges 0.75–3 pt apart should line up | Frames in a column |
 | `touch.target` | warn | Controls are 44 × 44 pt or more | The element's frame (warns only: a hit area can be larger than its frame) |
 
+## text.placeholder-dash (warn)
+
+A dash where a value belongs: "–", "--:--", "– bpm", "Move –", "–, since last drink". It usually means the value is
+missing or zero and the screen shows a placeholder, and one that stays a dash is a broken read. Ranges ("9 AM – 8
+PM"), dashes between words ("WED — 11 min") and drawn legends ("- goal", "- - usual") aren't counted. It reads the
+accessibility tree, and from the pixels only the unmistakable "dash + unit" form. Off with `text.placeholder-dash:
+off`, or per scene where a dash is the honest way to show nothing.
+
 ## Proofs
 
 Every rule should have a fixture it must flag and one it must pass (`lens prove`). A fixture is a capture folder

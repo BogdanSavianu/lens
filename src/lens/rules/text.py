@@ -167,3 +167,59 @@ def repeated_number(scene, opts):
         yield Finding(message=f"{v} shows {len(ts)} times: " + ", ".join(f'"{t.text}"' for t in ts[:4]),
                       box=(x0, y0, x1 - x0, y1 - y0), measured={"value": v, "count": len(ts)},
                       hint="keep it where it means most and give the other place its own job")
+
+
+DASH = "[-‐‑‒–—―−]"
+UNITS = r"(bpm|km|mi|kcal|cal|min|mins|h|hr|hrs|s|sec|steps|L|ml|mL|m|ft|%|/km|/mi|a km|kg|lb|oz|°)"
+PLACEHOLDER = [
+    re.compile(rf"^\s*({DASH}{{1,3}}|{DASH}{{1,2}}:{DASH}{{2}})\s*$"),                 # "–", "--", "--:--"
+    re.compile(rf"^\s*{DASH}{{1,3}}\s*,"),                                             # "–, since last drink"
+    re.compile(rf"(?<=[A-Za-z%)\]])\s*:?\s+{DASH}{{1,3}}\s*$"),                        # "Move –", "Pace: –"
+    re.compile(rf"^\s*{DASH}{{1,3}}\s*{UNITS}\b"),                                     # "– bpm", "-- km"
+    re.compile(rf":\s*{DASH}{{1,3}}\s*(,|\.|$)"),                                      # "Heart: –, avg"
+]
+
+
+def _placeholder(s: str) -> bool:
+    return any(p.search(s) for p in PLACEHOLDER)
+
+
+@rule("text.placeholder-dash", severity="warn",
+      summary="No value shown as a dash",
+      why="A dash where a number belongs ('–', '– bpm', 'Move –') usually means the value is missing or zero and "
+          "the screen shows a placeholder; one that never fills in is a broken read. Dashes in ranges "
+          "('9 AM – 8 PM'), between words, and drawn legends ('- - usual') aren't counted. Turn it off "
+          "(`text.placeholder-dash: off`) where a dash is the intended way to show nothing.")
+def placeholder_dash(scene, opts):
+    found = list(_dashes(scene))
+    flagged = {f.measured.get("index") for f in found}
+    for f in found:
+        # one finding per dash: a combined label ("–, since last drink") whose child "–" is flagged too goes
+        idx = f.measured.pop("index", None)
+        if idx is not None and any(x.parent == idx or idx in {a.index for a in scene.ancestors(x)}
+                                   for x in scene.elements if x.index in flagged and x.index != idx):
+            continue
+        yield f
+
+
+def _dashes(scene):
+    seen: set[int] = set()
+    for e in scene.visible():
+        for field in (e.label, e.value):
+            if field and _placeholder(field) and e.index not in seen:
+                seen.add(e.index)
+                # where it is: the nearest ancestor with words, so "–" alone says which tile it's on
+                ctx = next((x.text for x in scene.elements if x.parent == e.parent and x.index != e.index
+                            and x.text and not _placeholder(x.text)), "")
+                ctx = ctx or next((a.label for a in scene.ancestors(e) if a.label and not _placeholder(a.label)
+                                   and a.type not in ("Application", "Window")), "")
+                yield Finding(message=f'{e.name()} shows a dash for a value: "{field[:60]}"'
+                                      + (f' (beside "{ctx[:50]}")' if ctx else ""),
+                              box=e.frame, elements=[e.name()],
+                              measured={"text": field, "context": ctx[:80], "index": e.index},
+                              hint="check the value arrives; if nothing is the honest answer, say so in words "
+                                   "('no drinks yet') or show 0")
+    for t in scene.texts:   # drawn but not in the tree: only the unmistakable "dash + unit" form
+        if PLACEHOLDER[3].search(t.text) and not any(e.index in seen for e in scene.elements_at(t.box)):
+            yield Finding(message=f'"{t.text}" shows a dash for a value', box=t.box,
+                          measured={"text": t.text, "source": "ocr"})

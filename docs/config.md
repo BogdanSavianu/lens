@@ -66,8 +66,8 @@ out: .lens/runs               # where runs go (default .lens/runs; add .lens/ to
 - **Device Hub.** A screen with `fold` or `rotate` is reached by pressing Xcode's Device Hub buttons through the
   Accessibility API; Lens counts its quarter turns and returns the device to rest (closed, upright) after the run.
   macOS must trust the app that runs Lens (Terminal, or Claude Code's versioned binary) in Privacy & Security →
-  Accessibility, the Mac must be unlocked, and Device Hub open. `lens device status` checks all three and names what
-  to grant; `lens device press "Rotate Right"` presses a button by hand. A run that doesn't visit such a screen
+  Accessibility, the Mac must be unlocked, and Device Hub open. `lens device status` checks all three; `lens device grant` asks macOS to list
+  the right program in Accessibility and opens that pane, where you switch it on; `lens device press "Rotate Right"` presses a button by hand. A run that doesn't visit such a screen
   doesn't need any of it.
 
 - **Launch arguments.** `-key value` lands in the app's `UserDefaults` for that launch, so any key the app reads with

@@ -342,8 +342,14 @@ def cmd_discover(args, out: Out) -> int:
 def cmd_device(args, out: Out) -> int:
     """Device Hub by hand: its state and buttons, or press one."""
     from .device import devicehub as DH
-    res = DH.status() if args.action == "status" else DH.press(args.button) if args.action == "press" \
-        else DH.run("select", args.button)
+    if args.action in ("press", "select") and not args.button:
+        raise ConfigError(f"lens device {args.action} needs a {'button' if args.action == 'press' else 'device'} name")
+    res = DH.status() if args.action == "status" else DH.grant() if args.action == "grant" \
+        else DH.press(args.button) if args.action == "press" else DH.run("select", args.button)
+    if args.action == "grant":
+        out.data(res, ["already trusted" if res.get("trusted") else "macOS was asked to list it; the pane is open",
+                       "  " + res["hint"]])
+        return PASS
     lines = [f"trusted: {res.get('trusted')}  locked: {res.get('locked')}  Device Hub pid: {res.get('pid') or 'not running'}"]
     if res.get("buttons"):
         lines.append("buttons: " + ", ".join(res["buttons"]))
@@ -430,8 +436,8 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--trace-limit", type=int, default=40, help="at most this many drafted scenes to trace through")
     r.add_argument("--settle", type=float, default=4.0, help="seconds to wait after each probe or trace launch")
     r.add_argument("--out", "-o", help="write the drafted YAML here (never lens.yml itself)")
-    r = sub.add_parser("device", parents=[common], help="Device Hub: status, press a button, select a device")
-    r.add_argument("action", choices=["status", "press", "select"])
+    r = sub.add_parser("device", parents=[common], help="Device Hub: status, grant access, press a button, select a device")
+    r.add_argument("action", choices=["status", "grant", "press", "select"])
     r.add_argument("button", nargs="?", help='a button ("Rotate Right", "Open", "Closed") or a device name')
     r = sub.add_parser("ui", parents=[common], help="open the local web UI")
     r.add_argument("--port", type=int, default=7357)

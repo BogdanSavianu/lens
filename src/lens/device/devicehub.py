@@ -42,7 +42,8 @@ def _grant_hint() -> str:
         who = f"the terminal running Lens ({host})"
     else:
         who = "the app that runs Lens"
-    return f"System Settings → Privacy & Security → Accessibility: add {who}"
+    return (f"`lens device grant` opens System Settings → Privacy & Security → Accessibility; switch on {who}. "
+            "If it isn't listed, press +, then ⌘⇧G and paste the path")
 
 
 def _env() -> dict:
@@ -78,6 +79,20 @@ def status() -> dict:
         return json.loads(p.stdout)
     except json.JSONDecodeError:
         return {"error": p.stderr.strip()}
+
+
+PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+
+
+def grant() -> dict:
+    """Asks macOS to add whatever runs Lens to Accessibility (switched off), opens that pane, and returns what to
+    switch on. A program in a hidden folder (Claude Code's) can't be picked from the + dialog without ⌘⇧G."""
+    p = subprocess.run([str(binary()), "grant"], capture_output=True, text=True, timeout=30, env=_env())
+    res = json.loads(p.stdout or "{}")
+    if not res.get("trusted"):
+        subprocess.run(["open", PANE])
+    res["hint"] = _grant_hint()
+    return res
 
 
 def press(button: str) -> dict:

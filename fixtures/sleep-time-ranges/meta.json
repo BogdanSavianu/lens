@@ -1,0 +1,27 @@
+{
+ "id": "sleep--light--closed",
+ "scene": "sleep",
+ "look": "light",
+ "screen": "closed",
+ "args": [
+  "-resetCache",
+  "YES",
+  "-fakeHealth",
+  "day",
+  "-openDetail",
+  "sleep"
+ ],
+ "ready": "sleep.detail",
+ "ready_s": 4.31,
+ "status_bar_clean": true,
+ "stillness": {
+  "still": true,
+  "seconds": 6.23,
+  "moving_share": 0.00224,
+  "shots": 8
+ },
+ "simulator": "iPhone Duo",
+ "runtime": "iOS-27-2-iPhone19-4",
+ "captured_at": "2026-12-11T00:09:31",
+ "seconds": 12.8
+}

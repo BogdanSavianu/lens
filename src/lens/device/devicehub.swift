@@ -21,6 +21,11 @@ func emit(_ o: [String: Any], code: Int32 = 0) -> Never {
 }
 
 let args = Array(CommandLine.arguments.dropFirst())
+if args.first == "grant" {
+    let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+    let ok = AXIsProcessTrustedWithOptions(opts)
+    emit(["trusted": ok, "prompted": !ok])
+}
 let trusted = AXIsProcessTrusted()
 let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
 let locked = (session["CGSSessionScreenIsLocked"] as? Bool) ?? false
@@ -88,5 +93,5 @@ case "select" where args.count == 2:
     let pressed = AXUIElementPerformAction(row, kAXPressAction as CFString).rawValue
     emit(base.merging(["selected": Int(selected), "pressed": Int(pressed)]) { $1 })
 default:
-    emit(["error": "usage: lens-devicehub status | press <button> | select <device>"], code: 64)
+    emit(["error": "usage: lens-devicehub status | grant | press <button> | select <device>"], code: 64)
 }

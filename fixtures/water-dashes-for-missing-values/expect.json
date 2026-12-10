@@ -1,0 +1,3 @@
+{"why": "Water on the fake day: 'since last drink' and 'done, this pace' show a dash for a value (Bogdan, 2026-12-11: 'one or 2 values that are constantly -'). The chart's dashed '- goal' legend isn't a value.",
+ "flags": {"text.placeholder-dash": ["since last drink", "done, this pace"]},
+ "not_flags": {"text.placeholder-dash": ["goal"]}}

@@ -144,3 +144,24 @@ runtime) and scene `steps:`/`url:`/`env:` for apps without launch arguments.
 Not yet: the iPhone Duo's sideways and inner screens need Device Hub, which macOS trusts per Claude Code version
 (grant `~/.local/share/claude/versions/<version>` in Accessibility); `performAccessibilityAudit` through XCUITest;
 baselines; motion (slice 2) and physics (slice 3).
+
+## AI review backends (decided 2026-12-11, built in a later slice)
+
+Bogdan: "we need to have the option for both claude/other AI CLI in case the user has a subscription or with the API
+key". The AI review is one interface with two kinds of backend, chosen in lens.yml:
+
+```yaml
+ai:
+  backend: claude-cli        # claude-cli | codex-cli | gemini-cli | anthropic-api | openai-api | command
+  model: claude-opus-5-5     # optional; the CLI's default otherwise
+  command: ...               # backend: command — any program that takes a prompt and image paths, prints JSON
+  budget: {scenes: 20}       # at most this many scenes per run go to the model
+```
+
+- **A CLI** uses the subscription the user is already signed into (Claude Code's `claude -p` with the screenshots
+  attached, `codex exec`, `gemini`). No key in Lens or the repo; Lens checks the CLI is installed and signed in
+  (`lens doctor`).
+- **An API** reads its key from the environment only (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`), never from lens.yml.
+- Either way the model gets the screenshot, the element list and the rule findings, answers in a fixed JSON schema
+  (findings with boxes and reasons), and its findings are marked `source: ai`, warn by default, never errors, until
+  proven on fixtures like any rule. `--no-ai` skips it; a run without a backend skips it with a note.

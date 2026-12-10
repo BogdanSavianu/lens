@@ -1,0 +1,27 @@
+{
+ "id": "water--light--closed",
+ "scene": "water",
+ "look": "light",
+ "screen": "closed",
+ "args": [
+  "-resetCache",
+  "YES",
+  "-fakeHealth",
+  "day",
+  "-openDetail",
+  "water"
+ ],
+ "ready": "water.detail",
+ "ready_s": 4.42,
+ "status_bar_clean": true,
+ "stillness": {
+  "still": true,
+  "seconds": 1.37,
+  "moving_share": 8e-05,
+  "shots": 2
+ },
+ "simulator": "iPhone Duo",
+ "runtime": "iOS-27-2-iPhone19-4",
+ "captured_at": "2026-12-11T00:09:09",
+ "seconds": 8.1
+}

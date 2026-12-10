@@ -109,3 +109,19 @@ def test_contrast_rule_on_a_drawn_screen(capture, tmp_path):
     img.save(folder / "shot.png")
     f = run(folder, "text.contrast")
     assert len(f) == 1 and f[0].measured["ratio"] < 2
+
+
+def test_placeholder_dash_flags_missing_values_but_not_ranges_separators_or_legends(capture):
+    bad = capture([node("StaticText", (20, 40, 80, 20), "–"),
+                   node("StaticText", (20, 80, 200, 20), "–, since last drink"),
+                   node("StaticText", (20, 120, 120, 20), "Move –"),
+                   node("StaticText", (20, 160, 120, 20), "-- bpm")], name="dashes")
+    assert len(run(bad, "text.placeholder-dash")) == 4
+    good = capture([node("StaticText", (20, 40, 300, 20), "asleep 11:48 PM – 7:39 AM · 36 min short"),
+                    node("StaticText", (20, 80, 200, 20), "longest 7 · Dec 4 – 10"),
+                    node("StaticText", (20, 120, 200, 20), "WED — 11 min"),
+                    node("StaticText", (20, 160, 200, 20), "- - usual"),
+                    node("StaticText", (20, 200, 200, 20), "- goal"),
+                    node("StaticText", (20, 240, 200, 20), "rings come from Fitness — change them there")],
+                   name="not-dashes")
+    assert run(good, "text.placeholder-dash") == []
