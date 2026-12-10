@@ -15,6 +15,11 @@ final class ProjectStore {
     var rules: [String: RuleInfo] = [:]
     var problem: String?
     var activity: Activity?
+    /// The findings picked to fix (capture#n), saved in the run as selection.json for `lens tasks --selected`.
+    var picked: Set<String> = [] { didSet { if picked != oldValue { savePicked() } } }
+    var notice: String?
+    /// What changed since the last run of the same screens (nil when there's none to compare with).
+    var comparison: Comparison?
 
     struct Activity { var title: String; var lines: [String] = []; var finished = false; var exit: Int32 = 0 }
 
@@ -33,6 +38,9 @@ final class ProjectStore {
             let ruleList = try JSONDecoder().decode([RuleInfo].self,
                                                     from: try await Self.cli(lens + ["rules", "--json", "--config", config.path]))
             rules = Dictionary(uniqueKeysWithValues: ruleList.map { ($0.id, $0) })
+            if selectedRun == nil, let wanted = Launch.value("--run"), runs.contains(where: { $0.id == wanted }) {
+                selectedRun = wanted     // `--run <id>`: open on a given run (checks, screenshots)
+            }
             if selectedRun == nil || !runs.contains(where: { $0.id == selectedRun }) { selectedRun = runs.first?.id }
             await openRun()
             problem = nil
@@ -45,6 +53,15 @@ final class ProjectStore {
         guard let url = runURL else { report = nil; return }
         do {
             report = try JSONDecoder().decode(Report.self, from: Data(contentsOf: url.appending(path: "run.json")))
+            loadingPicked = true
+            picked = Set((try? JSONDecoder().decode(Selection.self,
+                                                    from: Data(contentsOf: url.appending(path: "selection.json"))))?.picked ?? [])
+            loadingPicked = false
+            comparison = nil
+            if let run {
+                let data = try? await Self.cli(lens + ["compare", run.run, "--json", "--config", config.path])
+                if run.id == selectedRun, let data { comparison = try? JSONDecoder().decode(Comparison.self, from: data) }
+            }
         } catch {
             report = nil
             problem = "Couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
@@ -92,6 +109,46 @@ final class ProjectStore {
     }
 
     func reveal() { if let u = runURL { NSWorkspace.shared.activateFileViewerSelecting([u]) } }
+
+    // MARK: picking what to fix
+
+    private struct Selection: Codable { var picked: [String] }
+    private var loadingPicked = false
+
+    private func savePicked() {
+        guard !loadingPicked, let url = runURL?.appending(path: "selection.json") else { return }
+        let data = try? JSONEncoder().encode(Selection(picked: picked.sorted()))
+        try? data?.write(to: url)
+    }
+
+    func isPicked(_ g: Presenting.Group) -> Bool { g.items.contains { picked.contains($0.id) } }
+
+    func setPicked(_ groups: [Presenting.Group], _ on: Bool) {
+        var p = picked
+        for g in groups { for it in g.items { if on { p.insert(it.id) } else { p.remove(it.id) } } }
+        picked = p
+    }
+
+    /// The picked issues as a fix list (`lens tasks --selected`), copied for pasting into an agent and saved
+    /// beside the run as fix-list.md.
+    func copyFixList() {
+        guard let run, let url = runURL else { return }
+        let out = url.appending(path: "fix-list.md")
+        notice = "Writing the fix list…"
+        Task {
+            do {
+                let data = try await Self.cli(lens + ["tasks", run.run, "--selected", "--text", "--out", out.path,
+                                                      "--config", config.path])
+                let text = String(data: data, encoding: .utf8) ?? ""
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                let n = text.components(separatedBy: "\n## ").count - 1
+                notice = "Copied \(n) task\(n == 1 ? "" : "s"). Paste into your agent, or point it at fix-list.md in the run."
+            } catch {
+                notice = "Couldn't make the fix list: \(error.localizedDescription)"
+            }
+        }
+    }
 
     // MARK: the CLI
 

@@ -42,9 +42,15 @@ def contrast(scene, opts):
                     worst = (m, need, t)
             if worst and worst[0]["ratio"] < worst[1]:
                 m, need, t = worst
-                yield Finding(message=f'"{t.text}" is {m["ratio"]}:1 against what\'s behind it (needs {need}:1)',
-                              box=t.box, elements=[e.name()],
-                              measured={**m, "needs": need, "font_pt": round(_font_pt(t.box[3]), 1), "source": "ocr"},
+                # name it by what the app says it shows when that's this text (OCR misreads big poster type:
+                # "08SES" for "6,842 steps"), so the same text in light and dark is one problem
+                label = e.text if (_similar(norm_text(t.text), norm_text(e.text), 0.5)
+                                   or (len(boxes) == 1 and len(e.text) <= 40)) else ""
+                shown = label[:60] or t.text
+                yield Finding(message=f'"{shown}" is {m["ratio"]}:1 against what\'s behind it (needs {need}:1)',
+                              box=t.box, elements=[f'"{shown}"'] + ([e.identifier] if e.identifier else []),
+                              measured={**m, "needs": need, "font_pt": round(_font_pt(t.box[3]), 1), "source": "ocr",
+                                        "ocr_text": t.text},
                               hint="darken or lighten the text, or give it a halo, shadow or backing that separates it")
         elif scene.texts_in(e.frame):
             continue   # its text was judged for an element inside it

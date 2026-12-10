@@ -1,74 +1,185 @@
 # Lens
 
-Lens looks at an iOS app the way a careful reviewer would, on the simulator. It opens the app at each screen,
-takes a screenshot and reads the element tree. Then it runs rules over both: text that doesn't stand out from
-what's behind it, things on top of each other, text cut short, `nil` on screen, text VoiceOver can't reach, and
-controls too small to touch. Each finding comes with a box on the screenshot and the numbers behind it.
+Lens checks an iOS app's screens the way a careful reviewer would, on the simulator. It opens the app at each
+screen, in light and dark, closed and sideways, takes a screenshot and reads the accessibility tree. Then it runs
+rules over both:
+- text that's hard to read against what's behind it (measured on the pixels, so it sees text over maps, photos and
+  gradients);
+- `nil`, `nan` or a lone dash where a value should be;
+- text cut short, and text VoiceOver can't reach;
+- controls too small to tap;
+- things drawn on top of each other or off the edge.
 
-It works from **outside the app**: no test target, and no code in the app beyond the launch arguments it already
-has for opening screens. It's built for two kinds of user: people, with a local web UI, and AI agents, with a CLI
-whose output is JSON, whose exit codes mean something, and which never asks a question.
+Every finding comes with a box on the screenshot and the numbers behind it.
 
-```
-$ lens run --scene workout-map
-run 20261211-000531: 1 capture(s)
-[1/1] workout-map--light--closed
-FAIL  1 scene(s), 5 error(s), 14 warning(s), 4 ignored
-  E workout-map--light--closed  text.contrast  "Heart" is 1.83:1 against what's behind it (needs 4.5:1)
-  E workout-map--light--closed  text.contrast  "Route" is 1.87:1 against what's behind it (needs 4.5:1)
-  E workout-map--light--closed  text.null      workout.scrub.chart reads "Pace along the run nan" (nan)
-```
+It works from **outside the app**: no test target, and no code added to the app beyond the launch arguments it
+already has for opening screens. It's built for two kinds of user:
+- people, with a Mac app that shows each problem on the screenshot;
+- AI agents, with a CLI whose output is JSON, whose exit codes mean something, and which never stops to ask.
+
+![The Issues view: findings grouped in plain words, each with a crop of the screenshot pointing at the spot](docs/images/issues.png)
+
+## What it looks like
+
+**Issues** groups the run's findings by problem, in plain words. The same text failing in light and dark is one
+card. Each card shows:
+- a crop of the screenshot zoomed on the spot, with the rest dimmed;
+- for contrast, the colours Lens measured;
+- which screens it appears on.
+
+Above the cards, Lens says what changed since the last run: fixed, new, still there. Tick the issues you want fixed,
+then **Copy fix list** hands them to an agent.
+
+**One screen** shows the screenshot large, with the chosen finding spotlit, and every finding on that screen beside
+it. Zoom the screenshot, step through the list with ↑ and ↓, and turn on the element frames.
+
+![One screen: the chosen finding spotlit on the screenshot, the list beside it](docs/images/screen.png)
+
+**Screens** shows every screenshot in the run, with numbered pins on its problems.
+
+![Screens: every screenshot with numbered pins](docs/images/screens.png)
 
 ## Install
 
-Needs macOS and [uv](https://docs.astral.sh/uv/). Lens checks for everything else and offers to install it.
+Needs a Mac with Xcode and [uv](https://docs.astral.sh/uv/). Lens checks for everything else and offers to install
+it.
 
 ```sh
-git clone <this repo> lens && cd lens && uv sync
-uv tool install --editable .     # puts `lens` on your PATH
-lens doctor                      # checks what Lens needs; at a terminal, offers to install what's missing
-lens setup --yes                 # or install it all without asking (an agent's or a script's way)
+uv tool install git+https://github.com/BogdanSavianu/lens.git   # puts `lens` on your PATH
+lens doctor                    # checks what Lens needs; at a terminal, offers to install what's missing
+lens setup --yes               # or installs it all without asking (for agents and scripts)
 ```
 
-What it checks: Xcode (installed and selected, first launch done), an iOS simulator runtime, the Swift compiler,
-Homebrew and [AXe](https://github.com/cameroncooke/AXe); and, for projects with folding or rotating screens, Device
-Hub running and Accessibility allowed. Each comes with why Lens needs it and the command that installs it. Xcode
-itself comes from the App Store and Accessibility is a switch only you can turn on, so for those Lens opens the right
-place and says what to do.
+Or, to work on Lens itself: `git clone`, `uv sync`, then `uv tool install --editable .`.
 
-## Start on an app
+What `lens doctor` checks:
+- Xcode: installed, selected, first launch done;
+- an iOS simulator runtime;
+- the Swift compiler;
+- Homebrew and [AXe](https://github.com/cameroncooke/AXe), which reads the simulator's accessibility tree;
+- for folding or rotating screens: Device Hub running, and Accessibility allowed.
+
+Each check says why Lens needs it and how to install it. Xcode comes from the App Store, and Accessibility is a
+switch only you can turn on. For those two, Lens opens the right place and says what to do.
+
+## Use it on your app
 
 ```sh
 cd my-app
 lens init                                       # writes a starter lens.yml
-lens discover ios --probe -o lens.draft.yml     # finds the app's launch arguments and drafts scenes
+lens discover ios --probe -o lens.draft.yml     # finds the app's launch arguments and drafts scenes from them
 lens doctor                                     # checks lens.yml, the simulator and the build
 lens run --build                                # builds, installs, captures every scene, judges them
-lens app                                        # opens the results in the Lens Mac app (`lens ui`: in a browser)
+lens app                                        # opens the results in the Lens Mac app
 ```
 
-A **scene** is one screen in one state, opened by launch arguments (`-openDetail workout`), a deep link, or a few
-taps. A **look** is how the device is set (light, dark, Increase Contrast, larger text). A **screen** is a display
-or orientation (the iPhone Duo's closed screen, turned sideways). A run captures scenes × looks × screens.
+Three words the rest of this README uses:
+- A **scene** is one screen in one state. Lens opens it by launch arguments (`-openDetail workout`), a deep link,
+  or a few taps, and waits for an identifier that shows it's up.
+- A **look** is how the device is set: light, dark, Increase Contrast, larger text.
+- A **screen** is a display or an orientation, such as a foldable's closed screen turned sideways.
+
+A run captures every scene in every look on every screen. A small `lens.yml`:
+
+```yaml
+name: my-app
+app:
+  bundle: com.example.myapp
+  build: xcodebuild -scheme MyApp -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build build
+looks:
+  light: {appearance: light}
+  dark: {appearance: dark}
+scenes:
+  today:   {args: [-openTab, today], ready: today.screen}
+  workout: {args: [-openDetail, workout], ready: workout.screen, files: [Sources/Workout/]}
+```
+
+[docs/config.md](docs/config.md) explains every key.
+
+`lens app` builds the Mac app the first time, which takes about a minute (it needs Xcode's Swift, nothing else),
+then opens it on the project. Its buttons call the same CLI: **Run** captures everything again, and **Re-judge**
+runs the rules again on the saved screenshots, without the simulator. `lens ui` shows the same results in a
+browser.
+
+## Fix with an agent
+
+Tick issues in the app, or pick them on the command line, and Lens writes a fix list an agent can work from:
+
+```sh
+lens tasks --selected          # what you ticked in the app
+lens tasks --severity error    # or everything that must be fixed
+lens compare                   # after the fixes: which are fixed, which are still there, what's new
+```
+
+Each task gives:
+- the screen, look and window size it fails on;
+- where on the screen: the area, the box in points, the element and its containers, the nearest text;
+- what Lens measured, and what counts as fixed;
+- where it probably lives in the code: search hits for its identifier and text, with tests and comments left out;
+- the launch arguments that open the screen, and the `lens run` that checks it again;
+- a picture of the spot, boxed.
+
+For example:
+
+```markdown
+## 2. Too small to tap: today.connect  (should check, `touch.target`, id Ta846e4)
+
+- [ ] **What's wrong:** today.connect is 145 × 33 pt (needs 44 × 44)
+- **Fixed when:** the control's hit area is at least 44 × 44 pt (padding and contentShape count; the drawing can stay small)
+- **Where it appears:**
+  - **today-no-access**, light mode, closed screen (display 1, 466 × 678 pt): bottom left of the screen,
+    x 8%–39%, y 66%–71%, box [37.3, 450.0, 145.0, 32.7] pt, element `today.connect`, near “Connect Health”.
+    Picture: `.lens/runs/20261211-000810/tasks/Ta846e4-1.png`
+    Open it: launch arguments `-resetCache YES -fakeHealth needsAccess -openTab today`;
+    check: `lens run --scene today-no-access --look light --screen closed`
+- **In the code** (search hits for its identifier and text):
+  - `ios/FitnessApp/Features/Today/Views/TodayView.swift:408` — `Button("Connect Health") { … }.accessibilityIdentifier("today.connect")`
+```
+
+`lens compare` matches each issue across runs by its screen and what it's about. A date that changed after
+midnight is still the same issue at the same spot, and a screen the new run didn't capture is "not checked again",
+never "fixed".
+
+[AGENTS.md](AGENTS.md) is the contract for agents: the loop, the JSON fields, and what not to do (never silence a
+finding to pass).
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `lens run` | Captures and judges. `--scene`, `--look`, `--screen`, `--rule` narrow it; `--changed [REF]` runs only the scenes whose `files:` changed; `--build`/`--install` |
-| `lens judge [run]` | Re-runs the rules on a run's captures without the simulator (after changing a rule or an ignore) |
-| `lens report [run]` / `lens runs` | Prints a run's report, lists runs |
-| `lens app` | The Mac app (SwiftUI, built on your Mac the first time, about a minute): runs in a sidebar; issues grouped in plain words, each with a crop of the screenshot zoomed on the spot; every screen with numbered pins; one screen with the chosen finding spotlit (zoomable, ↑↓ to step), Copy for agent, and Run / Re-judge buttons that call this CLI |
-| `lens ui` | The same results as a web page in a browser |
-| `lens discover [src]` | Finds launch arguments, identifiers and URL schemes; drafts scenes. `--probe` picks each scene's `ready` on the simulator; `--trace` runs the app with a tracer that logs every settings key it reads |
+| `lens run` | Captures and judges. `--scene`, `--look`, `--screen` and `--rule` narrow it; `--changed [REF]` runs only the scenes whose `files:` changed; `--build`, `--install` |
+| `lens app` | Opens the Mac app on this project |
+| `lens tasks [run]` | The fix list. `--selected`, `--pick <id>`, `--severity`, `--rule`, `-o file.md` |
+| `lens compare [run]` | What changed since the last run of the same screens. `--since <run>` to choose |
+| `lens judge [run]` | Runs the rules again on a run's screenshots, without the simulator (after changing a rule or an ignore) |
+| `lens report [run]`, `lens runs` | Prints a run's report; lists the runs |
+| `lens ui` | The results in a browser |
+| `lens discover [src]` | Finds launch arguments, identifiers and URL schemes, and drafts scenes. `--probe` picks each scene's `ready` on the simulator; `--trace` logs every settings key the app reads |
 | `lens prove` | Runs every rule against its fixtures: bad screens it must flag, good ones it must pass |
 | `lens fixture <capture> <name>` | Turns a capture into a fixture |
 | `lens rules [id]` | Lists the rules, or explains one |
-| `lens doctor`, `lens setup`, `lens scenes`, `lens schema report\|config\|finding`, `lens init` | |
+| `lens device status`, `lens device grant` | Device Hub (folding and rotating screens) and the Accessibility permission it needs |
+| `lens doctor`, `lens setup`, `lens init`, `lens scenes`, `lens schema report\|config\|finding` | |
 
-Output is text in a terminal and JSON when piped (`--json`/`--text` to choose). Exit codes: **0** pass, **1**
-findings at or above `fail_on`, **2** couldn't judge (a scene didn't open, a rule crashed), **3** config,
-**4** environment.
+Output is text in a terminal and JSON when piped (`--json` or `--text` to choose). Exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | passed |
+| 1 | findings at or above `fail_on` |
+| 2 | couldn't judge: a scene didn't open, or a rule crashed |
+| 3 | config error |
+| 4 | environment error |
+
+## How it decides
+
+- **Contrast** is measured on the screenshot's pixels: the drawn glyphs' core colour against the ring of pixels
+  around them. That catches text over maps and photos that the accessibility tree can't describe. Any halo, shadow
+  or backing drawn behind the text counts. The thresholds are WCAG 2's (4.5:1, and 3:1 for large text).
+- **Text** comes from both the accessibility tree and on-device OCR (Apple's Vision). Text that's drawn but missing
+  from the tree is how Lens finds labels VoiceOver can't reach.
+- **Every rule is proven.** Each one has a real screen it must flag and one it must pass (`fixtures/`), and
+  `lens prove` runs them all. [docs/rules.md](docs/rules.md) describes each rule and how to write your own.
 
 ## Docs
 
@@ -77,4 +188,6 @@ findings at or above `fail_on`, **2** couldn't judge (a scene didn't open, a rul
 - [docs/discover.md](docs/discover.md): how `lens discover` finds launch arguments, and where it can't
 - [AGENTS.md](AGENTS.md): for AI agents: the contract, the loop, what not to do
 - [docs/research.md](docs/research.md): the survey behind Lens (what others use, what's possible)
-- [docs/design.md](docs/design.md): the design and the build order (motion, physics and AI review come next)
+- [docs/design.md](docs/design.md): the design and the build order. Motion, physics and AI review come next.
+
+The screenshots show Lens checking the fitness app it was built alongside.

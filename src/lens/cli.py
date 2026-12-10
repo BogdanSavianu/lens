@@ -418,6 +418,48 @@ def cmd_ui(args, out: Out) -> int:
     return PASS
 
 
+def cmd_tasks(args, out: Out) -> int:
+    """A run's findings as a fix list for an agent: everything needed to find, fix and check each one."""
+    from . import tasks as T
+    from .report import run as RR
+    cfg = _load(args)
+    run = RR.resolve(cfg.runs_dir, args.run)
+    report = json.loads((run / "run.json").read_text())
+    every = T.build_tasks(report)
+    chosen = every
+    if args.selected:
+        chosen = T.pick(chosen, T.read_selection(run))
+    if args.pick:
+        chosen = T.pick(chosen, [p for x in args.pick for p in x.split(",")])
+    if args.severity:
+        chosen = [t for t in chosen if t.severity in args.severity]
+    if args.rule:
+        chosen = [t for t in chosen if t.rule in args.rule]
+    out.log(f"{len(chosen)} of {len(every)} task(s); finding where each lives…")
+    data = T.export(cfg, run, report, chosen, len(every))
+    md = T.markdown(data)
+    if args.out:
+        Path(args.out).write_text(md)
+        out.log(f"wrote {args.out}")
+    out.data(data, md)
+    return PASS
+
+
+def cmd_compare(args, out: Out) -> int:
+    """What changed since an earlier run: fixed, new, still there."""
+    from . import compare as C
+    from .report import run as RR
+    cfg = _load(args)
+    new = RR.resolve(cfg.runs_dir, args.run)
+    old = RR.resolve(cfg.runs_dir, args.since) if args.since else C.previous(cfg.runs_dir, new)
+    if old is None:
+        raise ConfigError(f"no earlier run captured any of the screens in {new.name}",
+                          hint="pass --since <run> (`lens runs` lists them)")
+    d = C.compare(old, new)
+    out.data(d, C.lines(d))
+    return PASS
+
+
 def cmd_app(args, out: Out) -> int:
     """Opens the Mac app on this project (building it the first time)."""
     from .appbundle import open_app
@@ -500,6 +542,16 @@ def parser() -> argparse.ArgumentParser:
     r = sub.add_parser("device", parents=[common], help="Device Hub: status, grant access, press a button, select a device")
     r.add_argument("action", choices=["status", "grant", "press", "select"])
     r.add_argument("button", nargs="?", help='a button ("Rotate Right", "Open", "Closed") or a device name')
+    r = sub.add_parser("tasks", parents=[common], help="the run's findings as a fix list for an agent (markdown or JSON)")
+    r.add_argument("run", nargs="?", help="a run (default: the latest)")
+    r.add_argument("--selected", action="store_true", help="only what was picked in the Lens app")
+    r.add_argument("--pick", action="append", help="task ids (T1a2b3c) or findings (capture#n), comma-separated")
+    r.add_argument("--severity", action="append", choices=["error", "warn", "info"])
+    r.add_argument("--rule", "-r", action="append")
+    r.add_argument("--out", "-o", help="also write the markdown here")
+    r = sub.add_parser("compare", parents=[common], help="what changed since an earlier run: fixed, new, still there")
+    r.add_argument("run", nargs="?", help="the newer run (default: the latest)")
+    r.add_argument("--since", help="the earlier run (default: the last one that captured any of the same screens)")
     sub.add_parser("app", parents=[common], help="open the Lens Mac app on this project")
     r = sub.add_parser("ui", parents=[common], help="open the results in a browser instead")
     r.add_argument("--port", type=int, default=7357)
@@ -511,7 +563,7 @@ def parser() -> argparse.ArgumentParser:
 
 COMMANDS = {"init": cmd_init, "doctor": cmd_doctor, "setup": cmd_setup, "scenes": cmd_scenes, "rules": cmd_rules, "run": cmd_run,
             "judge": cmd_judge, "report": cmd_report, "runs": cmd_runs, "prove": cmd_prove, "fixture": cmd_fixture,
-            "ui": cmd_ui, "app": cmd_app, "schema": cmd_schema, "discover": cmd_discover, "device": cmd_device}
+            "ui": cmd_ui, "app": cmd_app, "tasks": cmd_tasks, "compare": cmd_compare, "schema": cmd_schema, "discover": cmd_discover, "device": cmd_device}
 
 
 def main(argv: list[str] | None = None) -> int:

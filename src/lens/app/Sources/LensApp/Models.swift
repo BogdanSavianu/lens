@@ -153,3 +153,20 @@ struct Numbered: Identifiable, Hashable {
 extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
+
+/// `lens compare <run> --json`: what changed since the last run that captured any of the same screens.
+struct Comparison: Decodable {
+    struct Item: Decodable, Identifiable, Hashable {
+        let id: String, title: String, rule: String, subject: String, severity: Severity
+        let places: [String]
+        enum CodingKeys: String, CodingKey { case id, title, rule, subject, severity, places = "where" }
+        var key: String { rule + "|" + subject }
+    }
+    struct Picked: Decodable { let total: Int; let fixed: [String]; let still: [String]; let not_checked_again: [String] }
+    let old: String
+    let fixed: [Item]
+    let new_issues: [Item]
+    let still: [Item]
+    let not_checked_again: [Item]
+    let picked: Picked?
+}

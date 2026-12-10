@@ -16,6 +16,7 @@ struct IssuesView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 30) {
                 RunHeader(report: report)
+                if let c = store.comparison { ChangesSince(comparison: c) }
                 if report.findings.isEmpty {
                     ContentUnavailableView("Nothing to fix", systemImage: "checkmark.circle",
                                            description: Text("Every screen passed every rule."))
@@ -30,12 +31,23 @@ struct IssuesView: View {
             .frame(maxWidth: 1240, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !report.findings.isEmpty {
+                PickBar(store: store, shown: sections.flatMap(\.groups), all: Presenting.sections(Presenting.numbered(report.findings)).flatMap(\.groups))
+            }
+        }
     }
 
     private func sectionView(_ s: Presenting.Section) -> some View {
         let open = expanded.contains(s.rule)
+        let picked = s.groups.filter(store.isPicked).count
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
+                Toggle(isOn: Binding(get: { picked == s.groups.count }, set: { store.setPicked(s.groups, $0) })) {
+                    Text("Pick every “\(Presenting.title(s.rule, store.rules))”")
+                }
+                    .toggleStyle(.checkbox).labelsHidden()
+                    .help(picked == s.groups.count ? "Leave out all of these" : "Fix all of these")
                 Dot(color: s.severity.color)
                 Text(Presenting.title(s.rule, store.rules)).font(.title3.weight(.semibold))
                 Text("\(s.groups.count)").foregroundStyle(.secondary).monospacedDigit()
@@ -123,7 +135,16 @@ struct IssueCard: View {
             .onTapGesture { open(it) }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(Presenting.subject(f)).font(.headline).fixedSize(horizontal: false, vertical: true)
+                Toggle(isOn: Binding(get: { store.isPicked(group) }, set: { store.setPicked([group], $0) })) {
+                    Text(Presenting.subject(f)).font(.headline).fixedSize(horizontal: false, vertical: true)
+                }
+                .toggleStyle(.checkbox)
+                .help("Pick this to fix")
+                if store.comparison?.new_issues.contains(where: { $0.key == f.rule + "|" + Presenting.subject(f) }) == true {
+                    Text("New since the last run").font(.caption.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(.blue, in: .capsule)
+                }
                 Text(f.message).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 ContrastSample(finding: f)
                 if let h = f.hint {
@@ -146,8 +167,93 @@ struct IssueCard: View {
         .frame(minHeight: 200)
         .background(.background, in: .rect(cornerRadius: 14))
         .clipShape(.rect(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.separator))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(store.isPicked(group) ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator),
+                                                                  lineWidth: store.isPicked(group) ? 2 : 1))
         .shadow(color: .black.opacity(0.05), radius: 8, y: 3)
+    }
+}
+
+/// Under the verdict: what changed since the last run of the same screens.
+struct ChangesSince: View {
+    let comparison: Comparison
+    @State private var open = false
+
+    var body: some View {
+        let c = comparison
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 16) {
+                Text("Since \(Stamp.text(c.old))").font(.headline)
+                label(c.fixed.count, "fixed", "checkmark.circle.fill", .green)
+                label(c.new_issues.count, "new", "plus.circle.fill", .blue)
+                label(c.still.count, "still there", "circle.dashed", .secondary)
+                if !c.not_checked_again.isEmpty {
+                    Text("\(c.not_checked_again.count) not checked again").foregroundStyle(.secondary)
+                        .help("Their screens weren't captured in this run, so Lens can't say")
+                }
+                Spacer()
+                if !c.fixed.isEmpty || !c.new_issues.isEmpty {
+                    Button(open ? "Hide" : "Show what changed") { open.toggle() }.controlSize(.small)
+                }
+            }
+            if let p = c.picked, p.total > 0 {
+                Text(p.fixed.count == p.total ? "All \(p.total) issues picked last time are fixed."
+                     : "\(p.fixed.count) of the \(p.total) issues picked last time fixed"
+                       + (p.still.isEmpty ? "" : ", \(p.still.count) still there")
+                       + (p.not_checked_again.isEmpty ? "" : ", \(p.not_checked_again.count) not checked again") + ".")
+                    .font(.callout).foregroundStyle(p.fixed.count == p.total ? .green : .secondary)
+            }
+            if open {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(c.fixed) { row($0, "checkmark.circle.fill", .green) }
+                    ForEach(c.new_issues) { row($0, "plus.circle.fill", .blue) }
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 12))
+    }
+
+    private func label(_ n: Int, _ text: String, _ symbol: String, _ color: Color) -> some View {
+        Label("\(n) \(text)", systemImage: symbol).foregroundStyle(color).monospacedDigit()
+    }
+
+    private func row(_ t: Comparison.Item, _ symbol: String, _ color: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).foregroundStyle(color)
+            Text("\(t.title): \(t.subject)")
+            Text(t.places.map { CaptureName($0).short }.joined(separator: ", ")).foregroundStyle(.secondary)
+        }
+        .font(.callout)
+    }
+}
+
+/// Along the bottom of Issues: how many are picked, select or clear them, and hand them to an agent.
+struct PickBar: View {
+    let store: ProjectStore
+    let shown: [Presenting.Group]     // what the filters leave
+    let all: [Presenting.Group]
+
+    var body: some View {
+        let n = all.filter(store.isPicked).count
+        HStack(spacing: 12) {
+            Text(n == 0 ? "Pick the issues to fix" : "\(n) of \(all.count) picked").font(.callout.weight(.medium)).monospacedDigit()
+            Button(shown.count < all.count ? "Select shown (\(shown.count))" : "Select all") { store.setPicked(shown, true) }
+            Button("Deselect all") { store.picked = [] }.disabled(n == 0)
+            if let note = store.notice {
+                Text(note).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer()
+            Button("Copy fix list", systemImage: "doc.on.clipboard") { store.copyFixList() }
+                .buttonStyle(.borderedProminent)
+                .disabled(n == 0)
+                .help("Copies a task per picked issue: which screen, where on it, light or dark, what's wrong, what counts as fixed, where it is in the code and how to check it. Agents can also run `lens tasks --selected`.")
+        }
+        .controlSize(.regular)
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+        .onChange(of: n) { store.notice = nil }
     }
 }
 

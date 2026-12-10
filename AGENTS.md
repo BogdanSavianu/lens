@@ -33,6 +33,32 @@ pixels past the edge) and `hint`. The capture folder (`path` in the report, then
 `annotated.png` (findings boxed and numbered), `tree.json` and `findings.json`. Look at `annotated.png` before
 changing code for a finding.
 
+## Fixing what the person picked
+
+The person picks issues in the Lens app (`lens app`, a checkbox per issue); the choice is saved in the run.
+
+```sh
+lens tasks --selected                 # the picked issues as a fix list (markdown; --json for fields)
+lens tasks --pick T1a2b3c,Tbc29cb     # or by task id / capture#n, without the app
+lens tasks --severity error           # or everything that must be fixed
+```
+
+Each task gives the page, look (light/dark, contrast, text size) and screen (closed, sideways, open) it appears on,
+where on the screen (area, box in points, the element and its containers, the nearest text), the measurements, what
+counts as fixed, search hits for its identifier and text in the source (tests and comments left out), the launch
+arguments that open the screen, the `lens run` that checks it, and a picture of the spot boxed (`tasks/<id>-n.png`
+in the run). Fix one task at a time, run the check, then:
+
+```sh
+lens compare --json                   # against the last run of the same screens: fixed, new_issues, still,
+                                      # not_checked_again, and how many of the picked tasks are fixed
+```
+
+A task is done when `compare` lists it as fixed. Anything in `new_issues` is something the fix broke. A screen the
+new run didn't capture is `not_checked_again`, never fixed: re-run its scene. Compare runs judged by the same rules
+(`lens judge <old run>` first if a rule changed since). The code hits are a search, not
+a certainty: a shared view (a headline) may need its colour changed where the screen passes it in.
+
 ## Rules of thumb
 
 - **A finding is evidence, not a verdict.** Read `measured` and look at the box. A contrast finding on a brand
