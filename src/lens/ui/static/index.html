@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lens</title>
+<style>
+:root {
+  --bg: #f4f1ea; --panel: #fffdf8; --ink: #1d1a16; --muted: #7a7266; --line: #e3ddd1;
+  --error: #e62846; --warn: #f5a014; --info: #3c82f5; --pass: #2f9e63; --sel: #1d1a16;
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151412; --panel: #1f1d1a; --ink: #f1ece2; --muted: #9a9286; --line: #34302a; --sel: #f1ece2; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); display: grid; grid-template-columns: 250px 1fr; height: 100vh; }
+aside { border-right: 1px solid var(--line); overflow: auto; background: var(--panel); }
+aside h1 { font-size: 15px; margin: 16px 16px 4px; letter-spacing: .02em; }
+aside .proj { color: var(--muted); margin: 0 16px 12px; font-size: 12px; }
+.run { padding: 9px 16px; cursor: pointer; border-left: 3px solid transparent; }
+.run:hover { background: var(--bg); }
+.run.on { border-left-color: var(--sel); background: var(--bg); }
+.run .stamp { font-variant-numeric: tabular-nums; font-weight: 600; }
+.run .sub { color: var(--muted); font-size: 12px; }
+main { overflow: auto; padding: 18px 24px 40px; }
+.bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.verdict { font-weight: 800; letter-spacing: .06em; padding: 3px 10px; border-radius: 99px; color: #fff; font-size: 12px; }
+.v-pass { background: var(--pass); } .v-fail { background: var(--error); } .v-cannot-judge { background: var(--muted); }
+.chip { border: 1px solid var(--line); background: var(--panel); border-radius: 99px; padding: 3px 10px; cursor: pointer;
+        font: inherit; font-size: 12px; color: var(--ink); }
+.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.count { font-variant-numeric: tabular-nums; font-weight: 700; }
+.e { color: var(--error); } .w { color: var(--warn); } .i { color: var(--info); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer; }
+.card:hover { outline: 2px solid var(--sel); }
+.card img { width: 100%; display: block; background: #0001; }
+.card .meta { padding: 8px 10px; display: flex; justify-content: space-between; gap: 6px; font-size: 12px; }
+.card .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.bad { opacity: .7; }
+.card .err { padding: 30px 10px; color: var(--muted); font-size: 12px; }
+.scene { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 24px; align-items: start; }
+.shot { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #0001; }
+.shot img { width: 100%; display: block; }
+.shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shot rect.f { fill: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.shot rect.f.hot { fill: #ffffff33; stroke-width: 4; }
+.shot rect.el { fill: transparent; stroke: #00b4ff; stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .7; }
+.shot rect.ocr { fill: #ff00aa18; stroke: #ff00aa; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.finding { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid; border-radius: 8px; padding: 9px 12px; }
+.finding.error { border-left-color: var(--error); } .finding.warn { border-left-color: var(--warn); }
+.finding.info { border-left-color: var(--info); }
+.finding.hot { outline: 2px solid var(--sel); }
+.finding .rule { font-size: 11px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+.finding .msg { margin: 2px 0; }
+.finding .hint { color: var(--muted); font-size: 12px; }
+.finding details { font-size: 12px; margin-top: 4px; } .finding pre { white-space: pre-wrap; margin: 4px 0 0; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; border: 1px solid #0003; }
+.back { cursor: pointer; color: var(--muted); } .back:hover { color: var(--ink); }
+.empty { color: var(--muted); padding: 40px 0; }
+.kv { color: var(--muted); font-size: 12px; margin: 6px 0 12px; }
+h2 { font-size: 18px; margin: 0; }
+.ignored { margin-top: 16px; color: var(--muted); font-size: 12px; }
+kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Lens</h1>
+  <div class="proj" id="proj"></div>
+  <div id="runs"></div>
+</aside>
+<main id="main"><div class="empty">Loading…</div></main>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const api = p => fetch(p).then(r => r.json());
+const state = { run: null, report: null, severity: new Set(["error", "warn", "info"]), rule: null,
+                showTree: false, showOcr: false };
+
+async function boot() {
+  const proj = await api("/api/project");
+  $("#proj").textContent = proj.name;
+  const runs = await api("/api/runs");
+  $("#runs").innerHTML = runs.map(r => `<div class="run" data-run="${esc(r.run)}">
+      <div class="stamp">${esc(r.run)}</div>
+      <div class="sub"><span class="verdict v-${r.verdict}" style="font-size:10px;padding:1px 7px">${r.verdict}</span>
+        ${r.scenes} scenes · <span class="e">${r.counts.error}</span> · <span class="w">${r.counts.warn}</span> · <span class="i">${r.counts.info}</span></div>
+    </div>`).join("") || `<div class="empty" style="padding:16px">No runs yet: <kbd>lens run</kbd></div>`;
+  document.querySelectorAll(".run").forEach(el => el.onclick = () => go(el.dataset.run));
+  window.onhashchange = route;
+  if (!location.hash && runs.length) location.hash = runs[0].run; else route();
+}
+function go(run, cap) { location.hash = cap ? `${run}/${cap}` : run; }
+async function route() {
+  const [run, cap] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (!run) return;
+  document.querySelectorAll(".run").forEach(el => el.classList.toggle("on", el.dataset.run === run));
+  if (state.run !== run) { state.report = await api(`/api/runs/${encodeURIComponent(run)}`); state.run = run; }
+  cap ? showScene(run, cap) : showRun();
+}
+
+function filters(findings) {
+  const rules = [...new Set(findings.map(f => f.rule))].sort();
+  return `<div class="bar">
+    ${["error", "warn", "info"].map(s => `<button class="chip ${state.severity.has(s) ? "on" : ""}" data-sev="${s}">${s}</button>`).join("")}
+    <span style="width:8px"></span>
+    <button class="chip ${state.rule ? "" : "on"}" data-rule="">all rules</button>
+    ${rules.map(r => `<button class="chip ${state.rule === r ? "on" : ""}" data-rule="${esc(r)}">${esc(r)}</button>`).join("")}
+  </div>`;
+}
+function bindFilters(redraw) {
+  document.querySelectorAll("[data-sev]").forEach(b => b.onclick = () => {
+    const s = b.dataset.sev; state.severity.has(s) ? state.severity.delete(s) : state.severity.add(s); redraw(); });
+  document.querySelectorAll("[data-rule]").forEach(b => b.onclick = () => { state.rule = b.dataset.rule || null; redraw(); });
+}
+const keep = f => state.severity.has(f.severity) && (!state.rule || f.rule === state.rule);
+
+function showRun() {
+  const r = state.report;
+  const shown = r.findings.filter(keep);
+  const per = id => shown.filter(f => f.scene === id);
+  $("#main").innerHTML = `
+    <div class="bar"><span class="verdict v-${r.verdict}">${r.verdict.toUpperCase()}</span><h2>${esc(r.run)}</h2>
+      <span class="count e">${r.counts.error} errors</span><span class="count w">${r.counts.warn} warnings</span>
+      <span class="count i">${r.counts.info} notes</span>${r.ignored ? `<span class="kv">${r.ignored} ignored</span>` : ""}</div>
+    ${filters(r.findings)}
+    <div class="grid">${r.scenes.map(s => s.ok ? `
+      <div class="card" data-cap="${esc(s.id)}">
+        <img loading="lazy" src="/files/${encodeURIComponent(r.run)}/${encodeURIComponent(s.id)}/annotated.png">
+        <div class="meta"><span class="name">${esc(s.id)}</span>
+          <span><span class="count e">${per(s.id).filter(f => f.severity === "error").length || ""}</span>
+          <span class="count w">${per(s.id).filter(f => f.severity === "warn").length || ""}</span></span></div>
+      </div>` : `<div class="card bad"><div class="err">✗ ${esc(s.id)}<br>${esc(s.error?.message)}</div></div>`).join("")}
+    </div>`;
+  bindFilters(showRun);
+  document.querySelectorAll(".card[data-cap]").forEach(c => c.onclick = () => go(r.run, c.dataset.cap));
+}
+
+async function showScene(run, cap) {
+  const d = await api(`/api/runs/${encodeURIComponent(run)}/${encodeURIComponent(cap)}`);
+  const f = d.findings, m = d.meta || {};
+  const [W, H] = f.size_pt;
+  const draw = () => {
+    const shown = f.findings.map((x, i) => ({...x, n: i + 1})).filter(keep);
+    const colour = s => `var(--${s})`;
+    $("#main").innerHTML = `
+      <div class="bar"><span class="back" id="back">← ${esc(run)}</span></div>
+      <div class="bar"><h2>${esc(cap)}</h2>
+        <span class="kv">${W} × ${H} pt · @${f.scale}x · ${f.measured.elements} elements · ${f.measured.ocr_texts} texts read
+        ${m.ready_s != null ? ` · ready in ${m.ready_s} s` : ""}</span></div>
+      ${filters(f.findings)}
+      <div class="bar">
+        <button class="chip ${state.showTree ? "on" : ""}" id="tTree">element frames</button>
+        <button class="chip ${state.showOcr ? "on" : ""}" id="tOcr">text read (OCR)</button>
+        <span class="kv">args: <code>${esc((m.args || []).join(" "))}</code></span>
+      </div>
+      <div class="scene">
+        <div class="shot"><img src="/files/${encodeURIComponent(run)}/${encodeURIComponent(cap)}/shot.png">
+          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+            ${state.showTree ? d.elements.filter(e => e.frame[2] > 0 && e.type !== "Application").map(e =>
+              `<rect class="el" x="${e.frame[0]}" y="${e.frame[1]}" width="${e.frame[2]}" height="${e.frame[3]}"><title>${esc(e.type)} ${esc(e.identifier || e.label)}</title></rect>`).join("") : ""}
+            ${state.showOcr ? (d.ocr || []).map(t =>
+              `<rect class="ocr" x="${t.box[0]}" y="${t.box[1]}" width="${t.box[2]}" height="${t.box[3]}"><title>${esc(t.text)} (${t.confidence})</title></rect>`).join("") : ""}
+            ${shown.filter(x => x.box).map(x => `<rect class="f" data-n="${x.n}" stroke="${colour(x.severity)}"
+               x="${x.box[0] - 1}" y="${x.box[1] - 1}" width="${x.box[2] + 2}" height="${x.box[3] + 2}"><title>${x.n}. ${esc(x.message)}</title></rect>`).join("")}
+          </svg></div>
+        <div class="list">${shown.length ? shown.map(x => `
+          <div class="finding ${x.severity}" data-n="${x.n}">
+            <div class="rule">${x.n}. ${esc(x.rule)} · ${x.severity}</div>
+            <div class="msg">${esc(x.message)}</div>
+            ${x.measured?.text ? `<div class="hint"><span class="swatch" style="background:rgb(${x.measured.text})"></span> on
+              <span class="swatch" style="background:rgb(${x.measured.background})"></span>
+              ${x.measured.ratio}:1 (10th pct ${x.measured.p10}:1, APCA ${x.measured.apca})</div>` : ""}
+            ${x.hint ? `<div class="hint">${esc(x.hint)}</div>` : ""}
+            <details><summary>measured</summary><pre>${esc(JSON.stringify(x.measured, null, 1))}</pre></details>
+          </div>`).join("") : `<div class="empty">Nothing found${f.findings.length ? " with these filters" : ""}.</div>`}
+          ${f.ignored.length ? `<div class="ignored">${f.ignored.length} ignored: ${f.ignored.map(x => esc(`${x.rule} (${x.why_ignored})`)).join(", ")}</div>` : ""}
+          ${f.crashed_rules.length ? `<div class="finding error">${f.crashed_rules.map(c => esc(`${c.rule} crashed: ${c.error}`)).join("<br>")}</div>` : ""}
+        </div>
+      </div>`;
+    $("#back").onclick = () => go(run);
+    $("#tTree").onclick = () => { state.showTree = !state.showTree; draw(); };
+    $("#tOcr").onclick = () => { state.showOcr = !state.showOcr; draw(); };
+    bindFilters(draw);
+    const hot = (n, on) => document.querySelectorAll(`[data-n="${n}"]`).forEach(el => el.classList.toggle("hot", on));
+    document.querySelectorAll("[data-n]").forEach(el => {
+      el.onmouseenter = () => hot(el.dataset.n, true); el.onmouseleave = () => hot(el.dataset.n, false); });
+  };
+  draw();
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && state.run) go(state.run); });
+boot();
+</script>
+</body>
+</html>

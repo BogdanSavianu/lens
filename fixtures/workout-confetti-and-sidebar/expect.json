@@ -1,0 +1,23 @@
+{
+ "why": "The workout page under the record's confetti: cream poster type on the mint ground really is low contrast; the vertical bar's tab items meet by 8 pt (hit areas, not occlusion); 9:41 is the clock Lens set; the handwritten note is in the tree though OCR misreads it.",
+ "flags": {
+  "text.contrast": [
+   "OUTDOOR RUN"
+  ],
+  "touch.target": [
+   "workout.delete"
+  ],
+  "text.unexposed": [
+   "300m"
+  ]
+ },
+ "quiet": [
+  "layout.overlap"
+ ],
+ "not_flags": {
+  "text.unexposed": [
+   "9:41",
+   "South"
+  ]
+ }
+}

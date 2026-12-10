@@ -1,0 +1,29 @@
+{
+ "id": "workout-map--light--closed",
+ "scene": "workout-map",
+ "look": "light",
+ "screen": "closed",
+ "args": [
+  "-resetCache",
+  "YES",
+  "-fakeHealth",
+  "day",
+  "-openDetail",
+  "workout",
+  "-openWorkoutMap",
+  "YES"
+ ],
+ "ready": "workout.map",
+ "ready_s": 6.62,
+ "status_bar_clean": true,
+ "stillness": {
+  "still": true,
+  "seconds": 1.27,
+  "moving_share": 0.00065,
+  "shots": 2
+ },
+ "simulator": "iPhone Duo",
+ "runtime": "iOS-27-2-iPhone19-4",
+ "captured_at": "2026-12-11T00:05:57",
+ "seconds": 12.4
+}

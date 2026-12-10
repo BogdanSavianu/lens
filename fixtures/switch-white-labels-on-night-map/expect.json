@@ -1,0 +1,3 @@
+{"why": "White labels with a dark shadow over the night map read well (Bogdan, 2026-12-08).",
+ "not_flags": {"text.contrast": ["Heart", "Route", "Pace"]},
+ "quiet": ["layout.clipped"]}
