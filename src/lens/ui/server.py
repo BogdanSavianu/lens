@@ -1,6 +1,7 @@
 """`lens ui`: a local web app over the runs folder (stdlib http.server; nothing leaves the machine).
 
     /                          the app (static/index.html)
+    /api/rules                 every rule's summary and why
     /api/runs                  the runs, newest first
     /api/runs/<run>            a run's run.json
     /api/runs/<run>/<capture>  a capture's findings.json, meta.json and tree (flattened)
@@ -63,6 +64,12 @@ def make_handler(config: Config):
         def _api(self, p):
             if p == ["project"]:
                 return self._json({"name": config.name, "root": str(config.root)})
+            if p == ["rules"]:
+                from ..rules import RULES, load_builtins, load_project
+                load_builtins()
+                load_project([config.root / x for x in config.rule_paths])
+                return self._json({r.id: {"severity": r.severity, "summary": r.summary, "why": r.why}
+                                   for r in RULES.values()})
             if p == ["runs"]:
                 out = []
                 for d in sorted(runs.glob("*"), reverse=True) if runs.exists() else []:

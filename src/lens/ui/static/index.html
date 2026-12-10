@@ -6,192 +6,436 @@
 <title>Lens</title>
 <style>
 :root {
-  --bg: #f4f1ea; --panel: #fffdf8; --ink: #1d1a16; --muted: #7a7266; --line: #e3ddd1;
-  --error: #e62846; --warn: #f5a014; --info: #3c82f5; --pass: #2f9e63; --sel: #1d1a16;
-  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: var(--ink);
+  --bg: #f6f5f2; --card: #ffffff; --ink: #18181b; --soft: #52525b; --muted: #8a8a93; --line: #e7e5e0; --hover: #f0eee9;
+  --error: #dc2626; --warn: #d97706; --info: #2563eb; --pass: #15803d;
+  --error-bg: #fdecec; --warn-bg: #fdf3e3; --info-bg: #e9f0fe; --pass-bg: #e6f4ea;
+  --shadow: 0 1px 2px rgb(0 0 0 / .04), 0 4px 14px rgb(0 0 0 / .05);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: var(--ink);
+  -webkit-font-smoothing: antialiased;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #151412; --panel: #1f1d1a; --ink: #f1ece2; --muted: #9a9286; --line: #34302a; --sel: #f1ece2; }
+  :root { --bg: #131316; --card: #1c1c20; --ink: #f2f2f4; --soft: #b4b4bc; --muted: #7d7d87; --line: #2c2c33; --hover: #24242a;
+          --error-bg: #3a1618; --warn-bg: #36260f; --info-bg: #15223d; --pass-bg: #12301d;
+          --shadow: 0 1px 2px rgb(0 0 0 / .3); }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); display: grid; grid-template-columns: 250px 1fr; height: 100vh; }
-aside { border-right: 1px solid var(--line); overflow: auto; background: var(--panel); }
-aside h1 { font-size: 15px; margin: 16px 16px 4px; letter-spacing: .02em; }
-aside .proj { color: var(--muted); margin: 0 16px 12px; font-size: 12px; }
-.run { padding: 9px 16px; cursor: pointer; border-left: 3px solid transparent; }
-.run:hover { background: var(--bg); }
-.run.on { border-left-color: var(--sel); background: var(--bg); }
-.run .stamp { font-variant-numeric: tabular-nums; font-weight: 600; }
-.run .sub { color: var(--muted); font-size: 12px; }
-main { overflow: auto; padding: 18px 24px 40px; }
-.bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
-.verdict { font-weight: 800; letter-spacing: .06em; padding: 3px 10px; border-radius: 99px; color: #fff; font-size: 12px; }
-.v-pass { background: var(--pass); } .v-fail { background: var(--error); } .v-cannot-judge { background: var(--muted); }
-.chip { border: 1px solid var(--line); background: var(--panel); border-radius: 99px; padding: 3px 10px; cursor: pointer;
-        font: inherit; font-size: 12px; color: var(--ink); }
-.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.count { font-variant-numeric: tabular-nums; font-weight: 700; }
-.e { color: var(--error); } .w { color: var(--warn); } .i { color: var(--info); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer; }
-.card:hover { outline: 2px solid var(--sel); }
-.card img { width: 100%; display: block; background: #0001; }
-.card .meta { padding: 8px 10px; display: flex; justify-content: space-between; gap: 6px; font-size: 12px; }
-.card .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card.bad { opacity: .7; }
-.card .err { padding: 30px 10px; color: var(--muted); font-size: 12px; }
-.scene { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 24px; align-items: start; }
-.shot { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #0001; }
-.shot img { width: 100%; display: block; }
-.shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.shot rect.f { fill: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.shot rect.f.hot { fill: #ffffff33; stroke-width: 4; }
-.shot rect.el { fill: transparent; stroke: #00b4ff; stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .7; }
-.shot rect.ocr { fill: #ff00aa18; stroke: #ff00aa; stroke-width: 1; vector-effect: non-scaling-stroke; }
+body { margin: 0; background: var(--bg); min-height: 100vh; }
+button, select, input { font: inherit; color: inherit; }
+code, .mono { font: 12px/1.4 ui-monospace, "SF Mono", Menlo, monospace; }
+.grow { flex: 1; }
+
+/* header */
+header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent);
+         backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.top { max-width: 1240px; margin: 0 auto; padding: 12px 28px; display: flex; align-items: center; gap: 14px; }
+.brand { font-weight: 750; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
+.brand i { width: 18px; height: 18px; border-radius: 50%; border: 4px solid var(--ink); display: inline-block; }
+.project { color: var(--muted); }
+select { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+.tabs { display: flex; background: var(--hover); border-radius: 9px; padding: 3px; }
+.tabs button { border: 0; background: none; padding: 4px 14px; border-radius: 7px; cursor: pointer; color: var(--soft); }
+.tabs button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+main { max-width: 1240px; margin: 0 auto; padding: 26px 28px 80px; }
+
+/* summary */
+.summary { display: flex; align-items: center; gap: 18px; margin-bottom: 22px; flex-wrap: wrap; }
+.verdict { font-size: 26px; font-weight: 760; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.verdict .dot { width: 14px; height: 14px; }
+.v-pass { background: var(--pass); } .v-fail { background: var(--error); } .v-cannot-judge { background: var(--warn); }
+.dot.error { background: var(--error); } .dot.warn { background: var(--warn); } .dot.info { background: var(--info); }
+.stats { display: flex; gap: 22px; color: var(--soft); }
+.stats b { color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.when { color: var(--muted); font-size: 13px; }
+.filters { display: flex; gap: 8px; align-items: center; margin-bottom: 22px; flex-wrap: wrap; }
+.pill { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 4px 12px; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--soft); }
+.pill.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.pill .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.search { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 4px 12px; width: 230px; }
+.banner { background: var(--warn-bg); border-radius: 12px; padding: 12px 16px; margin-bottom: 22px; }
+.banner b { display: block; margin-bottom: 2px; }
+.banner div { color: var(--soft); font-size: 13px; }
+
+/* issues */
+section { margin-bottom: 34px; }
+.sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.sec-head h2 { font-size: 17px; margin: 0; letter-spacing: -.01em; }
+.sec-head .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sec-head .rule { color: var(--muted); }
+.why { color: var(--soft); font-size: 13px; margin: 0 0 12px; max-width: 780px; }
+.issues { display: grid; grid-template-columns: repeat(auto-fill, minmax(540px, 1fr)); gap: 14px; }
+.issue { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); display: grid;
+         grid-template-columns: 250px 1fr; overflow: hidden; border: 1px solid var(--line); }
+.issue .body { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.subject { font-weight: 650; font-size: 15px; overflow-wrap: anywhere; }
+.msg { color: var(--soft); font-size: 13px; }
+.hint { color: var(--muted); font-size: 12.5px; }
+.where { display: flex; flex-wrap: wrap; gap: 6px; }
+.where a { font-size: 12px; color: var(--soft); background: var(--hover); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.where a:hover { color: var(--ink); }
+.actions { display: flex; gap: 8px; margin-top: auto; padding-top: 4px; }
+.btn { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 4px 10px; cursor: pointer;
+       font-size: 12.5px; color: var(--soft); }
+.btn:hover { color: var(--ink); border-color: var(--muted); }
+.more { margin-top: 12px; }
+
+/* a zoomed crop of the screenshot: the spot outlined, the rest dimmed */
+.crop { position: relative; overflow: hidden; background-color: #0001; background-repeat: no-repeat; }
+.crop .spot { position: absolute; border-radius: 6px; border: 2.5px solid; box-shadow: 0 0 0 3000px rgb(12 12 16 / .48); }
+.spot.error { border-color: var(--error); } .spot.warn { border-color: var(--warn); } .spot.info { border-color: var(--info); }
+.issue .crop { height: 100%; min-height: 190px; }
+
+/* contrast: the measured colours themselves */
+.sample { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--soft); }
+.sample .aa { border-radius: 7px; padding: 3px 10px; font-weight: 700; border: 1px solid #0002; font-size: 15px; }
+.sample b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* screens */
+.screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
+.screen { cursor: pointer; }
+.thumb { position: relative; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--line);
+         background: var(--card); }
+.thumb img { width: 100%; display: block; }
+.pin { position: absolute; transform: translate(-50%, -50%); min-width: 18px; height: 18px; border-radius: 9px;
+       color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; padding: 0 4px;
+       box-shadow: 0 0 0 2px #fff, 0 1px 4px rgb(0 0 0 / .35); }
+.pin.error { background: var(--error); } .pin.warn { background: var(--warn); } .pin.info { background: var(--info); }
+.screen:hover .thumb { outline: 2px solid var(--ink); }
+.cap { margin-top: 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.cap .name { font-weight: 600; } .cap .sub { color: var(--muted); font-size: 12.5px; }
+.counts { display: flex; gap: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.counts span { display: inline-flex; align-items: center; gap: 4px; }
+.screen.failed .thumb { display: grid; place-items: center; aspect-ratio: 466 / 678; color: var(--muted); padding: 20px;
+                        text-align: center; font-size: 13px; }
+.ok { color: var(--pass); font-size: 12.5px; }
+
+/* one screen */
+.back { color: var(--muted); cursor: pointer; display: inline-block; margin-bottom: 14px; }
+.back:hover { color: var(--ink); }
+.detail { display: grid; grid-template-columns: minmax(300px, 430px) 1fr; gap: 30px; align-items: start; }
+.stage { position: sticky; top: 76px; }
+.stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage rect.box { fill: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.stage rect.el { fill: transparent; stroke: #06b6d4; stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .8; }
+.stage rect.ocr { fill: #ec489918; stroke: #ec4899; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.stage .pin { cursor: pointer; }
+.overlays { display: flex; gap: 14px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
+.overlays label { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+.facts { color: var(--muted); font-size: 12.5px; margin: 4px 0 18px; }
 .list { display: flex; flex-direction: column; gap: 8px; }
-.finding { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid; border-radius: 8px; padding: 9px 12px; }
-.finding.error { border-left-color: var(--error); } .finding.warn { border-left-color: var(--warn); }
-.finding.info { border-left-color: var(--info); }
-.finding.hot { outline: 2px solid var(--sel); }
-.finding .rule { font-size: 11px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
-.finding .msg { margin: 2px 0; }
-.finding .hint { color: var(--muted); font-size: 12px; }
-.finding details { font-size: 12px; margin-top: 4px; } .finding pre { white-space: pre-wrap; margin: 4px 0 0; }
-.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; border: 1px solid #0003; }
-.back { cursor: pointer; color: var(--muted); } .back:hover { color: var(--ink); }
-.empty { color: var(--muted); padding: 40px 0; }
-.kv { color: var(--muted); font-size: 12px; margin: 6px 0 12px; }
-h2 { font-size: 18px; margin: 0; }
-.ignored { margin-top: 16px; color: var(--muted); font-size: 12px; }
-kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.row { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; cursor: pointer; }
+.row:hover { background: var(--hover); }
+.row.sel { border-color: var(--ink); box-shadow: var(--shadow); cursor: default; background: var(--card); }
+.row .head { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.row .num { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; width: 18px; flex: none; }
+.row .title { font-weight: 600; white-space: nowrap; }
+.row .kind { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
+.row .line { color: var(--soft); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .more-info { margin: 10px 0 0 28px; display: flex; flex-direction: column; gap: 10px; }
+.row .crop { height: 200px; border-radius: 10px; }
+details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+details pre { margin: 6px 0 0; white-space: pre-wrap; color: var(--soft); }
+.empty { color: var(--muted); padding: 50px 0; text-align: center; }
+.all-clear { text-align: center; padding: 60px 0; }
+.all-clear b { display: block; font-size: 20px; margin-bottom: 4px; }
+.toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+         padding: 7px 14px; border-radius: 9px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+@media (max-width: 760px) { .issue { grid-template-columns: 1fr; } .issue .crop { height: 190px; }
+  .detail { grid-template-columns: 1fr; } .stage { position: static; } .issues { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<aside>
-  <h1>Lens</h1>
-  <div class="proj" id="proj"></div>
-  <div id="runs"></div>
-</aside>
+<header><div class="top">
+  <div class="brand"><i></i>Lens</div><span class="project" id="project"></span>
+  <select id="runs" aria-label="Run"></select>
+  <span class="grow"></span>
+  <div class="tabs" id="tabs"><button data-tab="issues">Issues</button><button data-tab="screens">Screens</button></div>
+</div></header>
 <main id="main"><div class="empty">Loading…</div></main>
+<div class="toast" id="toast"></div>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const api = p => fetch(p).then(r => r.json());
-const state = { run: null, report: null, severity: new Set(["error", "warn", "info"]), rule: null,
-                showTree: false, showOcr: false };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// each rule in plain words; a project's own rules fall back to their summary
+const TITLES = {
+  "text.contrast": "Hard to read", "text.null": "Shows null or nan", "text.placeholder-dash": "A dash instead of a value",
+  "text.unexposed": "Text VoiceOver can't reach", "text.truncated": "Text cut short", "text.repeated-number": "The same number twice",
+  "layout.overlap": "Overlapping", "layout.clipped": "Off the edge of the screen", "layout.near-miss": "Nearly lined up",
+  "touch.target": "Too small to tap",
+};
+const SEV = { error: "Must fix", warn: "Should check", info: "Note" };
+const ORDER = { error: 0, warn: 1, info: 2 };
+const S = { rules: {}, report: null, run: null, tab: "issues", severity: "all", q: "", expanded: new Set(),
+            overlays: { tree: false, ocr: false } };
+
+const shotURL = (run, cap) => `/files/${encodeURIComponent(run)}/${encodeURIComponent(cap)}/shot.png`;
+const nice = s => s.replace(/-/g, " ").replace(/^\w/, c => c.toUpperCase());
+const capName = c => { const [scene, look, screen] = c.split("--"); return { scene: nice(scene), look, screen: screen || "main" }; };
+const where = c => { const n = capName(c); return `${n.scene} · ${n.look}${n.screen !== "closed" && n.screen !== "main" ? " · " + n.screen : ""}`; };
+function stamp(run) {
+  const m = run.match(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/); if (!m) return run;
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  const today = new Date().toDateString() === d.toDateString();
+  return (today ? "Today" : d.toLocaleDateString(undefined, { day: "numeric", month: "short" })) + ", " +
+         d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1600); }
+
+// what the finding is about, as a person would name it: the element's label, else the text quoted in the message
+function subject(f) {
+  if (f.rule === "text.placeholder-dash" && f.measured?.context) return `“${f.measured.text}” beside “${f.measured.context}”`;
+  const el = (f.elements || [])[0];
+  if (el) return el.replace(/^"(.*)"$/, "“$1”");
+  const q = f.message.match(/"([^"]+)"/);
+  return q ? `“${q[1]}”` : f.message;
+}
+const groupKey = f => f.rule + "|" + subject(f).toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+// a crop of the screenshot around a box, zoomed so the spot is easy to see
+function crop(run, cap, box, w, h, sev) {
+  const sc = S.report.scenes.find(s => s.id === cap); if (!sc || !box || !w || !h) return "";
+  const [W, H] = sc.size_pt, [x, y, bw, bh] = box;
+  let z = Math.min(w * 0.5 / Math.max(bw, 6), h * 0.45 / Math.max(bh, 6), 3.2);
+  z = Math.max(z, w / W, h / H);
+  const ox = clamp((x + bw / 2) * z - w / 2, 0, W * z - w), oy = clamp((y + bh / 2) * z - h / 2, 0, H * z - h);
+  return `<div class="crop" style="background-image:url('${shotURL(run, cap)}');background-size:${W * z}px ${H * z}px;
+      background-position:${-ox}px ${-oy}px"><div class="spot ${sev}" style="left:${x * z - ox - 4}px;top:${y * z - oy - 4}px;
+      width:${bw * z + 8}px;height:${bh * z + 8}px"></div></div>`;
+}
+// crops are drawn once their box has a size: a placeholder carries what to draw
+const cropSlot = (cap, n) => `<div class="crop" data-crop="${esc(cap)}|${n}"></div>`;
+function fillCrops(findings) {
+  $$("[data-crop]").forEach(el => {
+    const [cap, n] = el.dataset.crop.split("|"), f = findings.find(x => x.scene === cap && x.n === +n);
+    if (f) el.outerHTML = crop(S.run, cap, f.box, el.clientWidth, el.clientHeight, f.severity);
+  });
+}
+
+function sample(f) {
+  const m = f.measured || {};
+  if (!Array.isArray(m.text) || !Array.isArray(m.background)) return "";
+  const rgb = a => `rgb(${a.map(Math.round).join(",")})`;
+  return `<div class="sample"><span class="aa" style="color:${rgb(m.text)};background:${rgb(m.background)}">Aa</span>
+    <span><b>${m.ratio}:1</b> · needs ${m.needs ?? 4.5}:1${m.font_pt ? ` · text about ${Math.round(m.font_pt)} pt` : ""}</span></div>`;
+}
+
+function copyText(f) {
+  const [scene, look, screen] = f.scene.split("--");
+  return [`Lens ${f.rule} (${f.severity}) on ${f.scene}`, f.message, f.hint ? `hint: ${f.hint}` : "",
+    `where: box ${JSON.stringify(f.box)} pt${f.elements?.length ? `, elements ${f.elements.join(", ")}` : ""}`,
+    `measured: ${JSON.stringify(f.measured)}`,
+    `screenshot: ${S.report.path}/${f.scene}/annotated.png`,
+    `check again: lens run --scene ${scene} --look ${look}${screen ? ` --screen ${screen}` : ""}`].filter(Boolean).join("\n");
+}
+const copy = f => navigator.clipboard.writeText(copyText(f)).then(() => toast("Copied: paste it to your agent"));
 
 async function boot() {
-  const proj = await api("/api/project");
-  $("#proj").textContent = proj.name;
-  const runs = await api("/api/runs");
-  $("#runs").innerHTML = runs.map(r => `<div class="run" data-run="${esc(r.run)}">
-      <div class="stamp">${esc(r.run)}</div>
-      <div class="sub"><span class="verdict v-${r.verdict}" style="font-size:10px;padding:1px 7px">${r.verdict}</span>
-        ${r.scenes} scenes · <span class="e">${r.counts.error}</span> · <span class="w">${r.counts.warn}</span> · <span class="i">${r.counts.info}</span></div>
-    </div>`).join("") || `<div class="empty" style="padding:16px">No runs yet: <kbd>lens run</kbd></div>`;
-  document.querySelectorAll(".run").forEach(el => el.onclick = () => go(el.dataset.run));
+  const [proj, runs, rules] = await Promise.all([api("/api/project"), api("/api/runs"), api("/api/rules")]);
+  S.rules = rules;
+  $("#project").textContent = proj.name;
+  $("#runs").innerHTML = runs.map(r => `<option value="${esc(r.run)}">${esc(stamp(r.run))} · ${
+    { pass: "passed", fail: "failed" }[r.verdict] || "incomplete"} · ${r.scenes} screens</option>`).join("");
+  $("#runs").onchange = e => go(e.target.value);
+  $$("#tabs button").forEach(b => b.onclick = () => go(S.run, null, b.dataset.tab));
   window.onhashchange = route;
-  if (!location.hash && runs.length) location.hash = runs[0].run; else route();
+  if (!runs.length) {
+    $("#main").innerHTML = `<div class="all-clear"><b>No runs yet</b><span class="when">Run <code>lens run</code> in the project.</span></div>`;
+    return;
+  }
+  if (!location.hash) go(runs[0].run); else route();
 }
-function go(run, cap) { location.hash = cap ? `${run}/${cap}` : run; }
+function go(run, cap, tab, n) {
+  location.hash = cap ? `${run}/${cap}${n ? "/" + n : ""}` : `${run}${tab && tab !== "issues" ? "/:" + tab : ""}`;
+}
 async function route() {
-  const [run, cap] = decodeURIComponent(location.hash.slice(1)).split("/");
+  const [run, second, n] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (!run) return;
-  document.querySelectorAll(".run").forEach(el => el.classList.toggle("on", el.dataset.run === run));
-  if (state.run !== run) { state.report = await api(`/api/runs/${encodeURIComponent(run)}`); state.run = run; }
-  cap ? showScene(run, cap) : showRun();
+  if (S.run !== run) { S.report = await api(`/api/runs/${encodeURIComponent(run)}`); S.run = run; S.expanded.clear(); }
+  $("#runs").value = run;
+  const cap = second && !second.startsWith(":") ? second : null;
+  if (!cap) S.tab = second?.startsWith(":") ? second.slice(1) : "issues";
+  $$("#tabs button").forEach(b => b.classList.toggle("on", !cap && b.dataset.tab === S.tab));
+  document.onkeydown = null;
+  window.scrollTo(0, 0);
+  cap ? showScreen(run, cap, n ? +n : null) : S.tab === "screens" ? showScreens() : showIssues();
 }
 
-function filters(findings) {
-  const rules = [...new Set(findings.map(f => f.rule))].sort();
-  return `<div class="bar">
-    ${["error", "warn", "info"].map(s => `<button class="chip ${state.severity.has(s) ? "on" : ""}" data-sev="${s}">${s}</button>`).join("")}
-    <span style="width:8px"></span>
-    <button class="chip ${state.rule ? "" : "on"}" data-rule="">all rules</button>
-    ${rules.map(r => `<button class="chip ${state.rule === r ? "on" : ""}" data-rule="${esc(r)}">${esc(r)}</button>`).join("")}
+// every finding numbered within its screen, as the screen view and annotated.png number them
+const numbered = () => { const i = {}; return S.report.findings.map(f => ({ ...f, n: (i[f.scene] = (i[f.scene] || 0) + 1) })); };
+
+function header() {
+  const r = S.report, failed = r.scenes.filter(s => !s.ok);
+  const word = { pass: "Passed", fail: "Failed", "cannot-judge": "Incomplete" }[r.verdict];
+  return `<div class="summary">
+      <div class="verdict"><span class="dot v-${r.verdict}"></span>${word}</div>
+      <div class="stats"><span><b>${r.counts.error}</b>must fix</span><span><b>${r.counts.warn}</b>to check</span>
+        ${r.counts.info ? `<span><b>${r.counts.info}</b>notes</span>` : ""}<span><b>${r.scenes.length}</b>screens</span></div>
+      <span class="grow"></span><span class="when">${esc(stamp(r.run))}${r.ignored ? ` · ${r.ignored} ignored by lens.yml` : ""}</span>
+    </div>
+    ${failed.length ? `<div class="banner"><b>${failed.length} screen${failed.length > 1 ? "s" : ""} couldn't be checked</b>
+      ${failed.map(s => `<div>${esc(where(s.id))}: ${esc(s.error?.message)}</div>`).join("")}</div>` : ""}`;
+}
+function filterBar() {
+  const fs = S.report.findings, n = s => fs.filter(f => s === "all" || f.severity === s).length;
+  return `<div class="filters">
+    ${["all", "error", "warn", "info"].filter(s => s === "all" || n(s)).map(s => `<button class="pill ${S.severity === s ? "on" : ""}" data-sev="${s}">
+      ${s === "all" ? "Everything" : `<span class="dot ${s}"></span>${SEV[s]}`}<span class="n">${n(s)}</span></button>`).join("")}
+    <span class="grow"></span><input class="search" id="q" placeholder="Search text, screen or rule" value="${esc(S.q)}">
   </div>`;
 }
 function bindFilters(redraw) {
-  document.querySelectorAll("[data-sev]").forEach(b => b.onclick = () => {
-    const s = b.dataset.sev; state.severity.has(s) ? state.severity.delete(s) : state.severity.add(s); redraw(); });
-  document.querySelectorAll("[data-rule]").forEach(b => b.onclick = () => { state.rule = b.dataset.rule || null; redraw(); });
+  $$("[data-sev]").forEach(b => b.onclick = () => { S.severity = b.dataset.sev; redraw(); });
+  const q = $("#q"); q.oninput = () => { S.q = q.value; redraw(); const p = $("#q"); p.focus(); p.setSelectionRange(p.value.length, p.value.length); };
 }
-const keep = f => state.severity.has(f.severity) && (!state.rule || f.rule === state.rule);
+const matches = f => (S.severity === "all" || f.severity === S.severity) &&
+  (!S.q || `${f.message} ${where(f.scene)} ${f.rule} ${TITLES[f.rule] || ""} ${(f.elements || []).join(" ")}`.toLowerCase().includes(S.q.toLowerCase()));
 
-function showRun() {
-  const r = state.report;
-  const shown = r.findings.filter(keep);
-  const per = id => shown.filter(f => f.scene === id);
-  $("#main").innerHTML = `
-    <div class="bar"><span class="verdict v-${r.verdict}">${r.verdict.toUpperCase()}</span><h2>${esc(r.run)}</h2>
-      <span class="count e">${r.counts.error} errors</span><span class="count w">${r.counts.warn} warnings</span>
-      <span class="count i">${r.counts.info} notes</span>${r.ignored ? `<span class="kv">${r.ignored} ignored</span>` : ""}</div>
-    ${filters(r.findings)}
-    <div class="grid">${r.scenes.map(s => s.ok ? `
-      <div class="card" data-cap="${esc(s.id)}">
-        <img loading="lazy" src="/files/${encodeURIComponent(r.run)}/${encodeURIComponent(s.id)}/annotated.png">
-        <div class="meta"><span class="name">${esc(s.id)}</span>
-          <span><span class="count e">${per(s.id).filter(f => f.severity === "error").length || ""}</span>
-          <span class="count w">${per(s.id).filter(f => f.severity === "warn").length || ""}</span></span></div>
-      </div>` : `<div class="card bad"><div class="err">✗ ${esc(s.id)}<br>${esc(s.error?.message)}</div></div>`).join("")}
-    </div>`;
-  bindFilters(showRun);
-  document.querySelectorAll(".card[data-cap]").forEach(c => c.onclick = () => go(r.run, c.dataset.cap));
+function showIssues() {
+  const all = numbered(), shown = all.filter(matches);
+  const groups = new Map();
+  for (const f of shown) { const k = groupKey(f); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); }
+  const byRule = new Map();
+  for (const g of groups.values()) {
+    g.sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || (a.measured?.ratio ?? 99) - (b.measured?.ratio ?? 99));
+    if (!byRule.has(g[0].rule)) byRule.set(g[0].rule, []);
+    byRule.get(g[0].rule).push(g);
+  }
+  const rules = [...byRule.entries()].sort((a, b) => ORDER[a[1][0][0].severity] - ORDER[b[1][0][0].severity] || b[1].length - a[1].length);
+  const LIMIT = 6;
+  const body = !S.report.findings.length ? `<div class="all-clear"><b>Nothing to fix</b><span class="when">Every screen passed every rule.</span></div>`
+    : !shown.length ? `<div class="empty">Nothing matches.</div>`
+    : rules.map(([rule, gs]) => {
+      const info = S.rules[rule] || {}, open = S.expanded.has(rule);
+      return `<section>
+        <div class="sec-head"><span class="dot ${gs[0][0].severity}"></span><h2>${esc(TITLES[rule] || info.summary || rule)}</h2>
+          <span class="n">${gs.length}</span><span class="grow"></span><span class="rule mono">${esc(rule)}</span></div>
+        ${info.why ? `<p class="why">${esc(info.why)}</p>` : ""}
+        <div class="issues">${gs.slice(0, open ? gs.length : LIMIT).map(issueCard).join("")}</div>
+        ${gs.length > LIMIT ? `<button class="btn more" data-more="${esc(rule)}">${open ? "Show fewer" : `Show all ${gs.length}`}</button>` : ""}
+      </section>`;
+    }).join("");
+  $("#main").innerHTML = header() + filterBar() + body;
+  bindFilters(showIssues);
+  $$("[data-more]").forEach(b => b.onclick = () => { const k = b.dataset.more; S.expanded.has(k) ? S.expanded.delete(k) : S.expanded.add(k); showIssues(); });
+  $$("[data-open]").forEach(a => a.onclick = () => { const [cap, n] = a.dataset.open.split("|"); go(S.run, cap, null, n); });
+  $$("[data-copy]").forEach(b => b.onclick = () => { const [cap, n] = b.dataset.copy.split("|"); copy(all.find(x => x.scene === cap && x.n === +n)); });
+  fillCrops(all);
+}
+function issueCard(g) {
+  const f = g[0];
+  return `<div class="issue">
+    ${f.box ? cropSlot(f.scene, f.n) : `<div class="crop"></div>`}
+    <div class="body">
+      <div class="subject">${esc(subject(f))}</div>
+      <div class="msg">${esc(f.message)}</div>
+      ${sample(f)}
+      ${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ""}
+      <div class="where">${g.map(x => `<a data-open="${esc(x.scene)}|${x.n}" title="Open this screen">${esc(where(x.scene))}</a>`).join("")}</div>
+      <div class="actions"><button class="btn" data-copy="${esc(f.scene)}|${f.n}">Copy for agent</button></div>
+    </div></div>`;
 }
 
-async function showScene(run, cap) {
+function showScreens() {
+  const r = S.report, all = numbered();
+  $("#main").innerHTML = header() + filterBar() + `<div class="screens">${r.scenes.map(s => {
+    const c = capName(s.id);
+    if (!s.ok) return `<div class="screen failed"><div class="thumb">Couldn't be checked<br>${esc(s.error?.message)}</div>
+      <div class="cap"><div><div class="name">${esc(c.scene)}</div><div class="sub">${esc(c.look)} · ${esc(c.screen)}</div></div></div></div>`;
+    const fs = all.filter(f => f.scene === s.id), shown = fs.filter(matches), [W, H] = s.size_pt;
+    const pins = shown.filter(f => f.box).map(f => `<span class="pin ${f.severity}" style="left:${(f.box[0] + f.box[2] / 2) / W * 100}%;
+      top:${(f.box[1] + f.box[3] / 2) / H * 100}%">${f.n}</span>`).join("");
+    const cnt = sv => shown.filter(f => f.severity === sv).length;
+    return `<div class="screen" data-cap="${esc(s.id)}">
+      <div class="thumb"><img loading="lazy" src="${shotURL(r.run, s.id)}" alt="">${pins}</div>
+      <div class="cap"><div><div class="name">${esc(c.scene)}</div><div class="sub">${esc(c.look)} · ${esc(c.screen)}</div></div>
+        <div class="counts">${fs.length ? ["error", "warn", "info"].filter(cnt).map(sv => `<span><span class="dot ${sv}"></span>${cnt(sv)}</span>`).join("")
+          : `<span class="ok">✓ clear</span>`}</div></div></div>`;
+  }).join("")}</div>`;
+  bindFilters(showScreens);
+  $$(".screen[data-cap]").forEach(el => el.onclick = () => go(S.run, el.dataset.cap));
+}
+
+async function showScreen(run, cap, selected) {
   const d = await api(`/api/runs/${encodeURIComponent(run)}/${encodeURIComponent(cap)}`);
-  const f = d.findings, m = d.meta || {};
-  const [W, H] = f.size_pt;
+  const F = d.findings, m = d.meta || {}, [W, H] = F.size_pt, c = capName(cap);
+  const list = F.findings.map((f, i) => ({ ...f, scene: cap, n: i + 1 }));
+  let sel = selected || (list.length ? 1 : null);
   const draw = () => {
-    const shown = f.findings.map((x, i) => ({...x, n: i + 1})).filter(keep);
-    const colour = s => `var(--${s})`;
+    const s = list.find(f => f.n === sel);
     $("#main").innerHTML = `
-      <div class="bar"><span class="back" id="back">← ${esc(run)}</span></div>
-      <div class="bar"><h2>${esc(cap)}</h2>
-        <span class="kv">${W} × ${H} pt · @${f.scale}x · ${f.measured.elements} elements · ${f.measured.ocr_texts} texts read
-        ${m.ready_s != null ? ` · ready in ${m.ready_s} s` : ""}</span></div>
-      ${filters(f.findings)}
-      <div class="bar">
-        <button class="chip ${state.showTree ? "on" : ""}" id="tTree">element frames</button>
-        <button class="chip ${state.showOcr ? "on" : ""}" id="tOcr">text read (OCR)</button>
-        <span class="kv">args: <code>${esc((m.args || []).join(" "))}</code></span>
-      </div>
-      <div class="scene">
-        <div class="shot"><img src="/files/${encodeURIComponent(run)}/${encodeURIComponent(cap)}/shot.png">
-          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-            ${state.showTree ? d.elements.filter(e => e.frame[2] > 0 && e.type !== "Application").map(e =>
-              `<rect class="el" x="${e.frame[0]}" y="${e.frame[1]}" width="${e.frame[2]}" height="${e.frame[3]}"><title>${esc(e.type)} ${esc(e.identifier || e.label)}</title></rect>`).join("") : ""}
-            ${state.showOcr ? (d.ocr || []).map(t =>
-              `<rect class="ocr" x="${t.box[0]}" y="${t.box[1]}" width="${t.box[2]}" height="${t.box[3]}"><title>${esc(t.text)} (${t.confidence})</title></rect>`).join("") : ""}
-            ${shown.filter(x => x.box).map(x => `<rect class="f" data-n="${x.n}" stroke="${colour(x.severity)}"
-               x="${x.box[0] - 1}" y="${x.box[1] - 1}" width="${x.box[2] + 2}" height="${x.box[3] + 2}"><title>${x.n}. ${esc(x.message)}</title></rect>`).join("")}
-          </svg></div>
-        <div class="list">${shown.length ? shown.map(x => `
-          <div class="finding ${x.severity}" data-n="${x.n}">
-            <div class="rule">${x.n}. ${esc(x.rule)} · ${x.severity}</div>
-            <div class="msg">${esc(x.message)}</div>
-            ${x.measured?.text ? `<div class="hint"><span class="swatch" style="background:rgb(${x.measured.text})"></span> on
-              <span class="swatch" style="background:rgb(${x.measured.background})"></span>
-              ${x.measured.ratio}:1 (10th pct ${x.measured.p10}:1, APCA ${x.measured.apca})</div>` : ""}
-            ${x.hint ? `<div class="hint">${esc(x.hint)}</div>` : ""}
-            <details><summary>measured</summary><pre>${esc(JSON.stringify(x.measured, null, 1))}</pre></details>
-          </div>`).join("") : `<div class="empty">Nothing found${f.findings.length ? " with these filters" : ""}.</div>`}
-          ${f.ignored.length ? `<div class="ignored">${f.ignored.length} ignored: ${f.ignored.map(x => esc(`${x.rule} (${x.why_ignored})`)).join(", ")}</div>` : ""}
-          ${f.crashed_rules.length ? `<div class="finding error">${f.crashed_rules.map(c => esc(`${c.rule} crashed: ${c.error}`)).join("<br>")}</div>` : ""}
+      <span class="back" id="back">← All ${S.tab === "screens" ? "screens" : "issues"}</span>
+      <div class="detail">
+        <div class="stage">
+          <div class="thumb"><img src="${shotURL(run, cap)}" alt="">
+            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+              <defs><mask id="hole"><rect width="${W}" height="${H}" fill="white"/>
+                ${s?.box ? `<rect x="${s.box[0] - 4}" y="${s.box[1] - 4}" width="${s.box[2] + 8}" height="${s.box[3] + 8}" rx="4" fill="black"/>` : ""}</mask></defs>
+              ${S.overlays.tree ? d.elements.filter(e => e.frame[2] > 0 && e.type !== "Application").map(e =>
+                `<rect class="el" x="${e.frame[0]}" y="${e.frame[1]}" width="${e.frame[2]}" height="${e.frame[3]}"><title>${esc(e.type)} ${esc(e.identifier || e.label)}</title></rect>`).join("") : ""}
+              ${S.overlays.ocr ? (d.ocr || []).map(t =>
+                `<rect class="ocr" x="${t.box[0]}" y="${t.box[1]}" width="${t.box[2]}" height="${t.box[3]}"><title>${esc(t.text)}</title></rect>`).join("") : ""}
+              ${s?.box ? `<rect width="${W}" height="${H}" fill="rgb(12 12 16 / .5)" mask="url(#hole)"/>` : ""}
+              ${list.filter(f => f.box).map(f => `<rect class="box" x="${f.box[0] - 4}" y="${f.box[1] - 4}" width="${f.box[2] + 8}"
+                 height="${f.box[3] + 8}" rx="4" stroke="var(--${f.severity})" opacity="${!s || f.n === sel ? 1 : .3}"/>`).join("")}
+            </svg>
+            ${list.filter(f => f.box).map(f => `<span class="pin ${f.severity}" data-pin="${f.n}" style="left:${clamp((f.box[0] + f.box[2]) / W * 100, 3, 97)}%;
+               top:${clamp(f.box[1] / H * 100, 2, 98)}%;opacity:${!s || f.n === sel ? 1 : .5}">${f.n}</span>`).join("")}
+          </div>
+          <div class="overlays">
+            <label><input type="checkbox" id="oTree" ${S.overlays.tree ? "checked" : ""}> Element frames</label>
+            <label><input type="checkbox" id="oOcr" ${S.overlays.ocr ? "checked" : ""}> Text read from the pixels</label>
+          </div>
+        </div>
+        <div>
+          <div class="summary" style="margin-bottom:2px"><div class="verdict" style="font-size:22px">${esc(c.scene)}</div>
+            <span class="when">${esc(c.look)} · ${esc(c.screen)}</span></div>
+          <div class="facts">${W} × ${H} pt · ${F.measured.elements} elements · ${F.measured.ocr_texts} texts read${m.ready_s != null ? ` · ready in ${m.ready_s} s` : ""}
+            · <span class="mono">lens run --scene ${esc(cap.split("--")[0])} --look ${esc(c.look)} --screen ${esc(c.screen)}</span></div>
+          <div class="list">${list.length ? list.map(f => f.n === sel ? `
+            <div class="row sel" data-row="${f.n}">
+              <div class="head"><span class="num">${f.n}</span><span class="dot ${f.severity}"></span>
+                <span class="title">${esc(TITLES[f.rule] || f.rule)}</span><span class="kind">${SEV[f.severity]} · <span class="mono">${esc(f.rule)}</span></span></div>
+              <div class="more-info">
+                <div class="subject">${esc(subject(f))}</div>
+                <div class="msg">${esc(f.message)}</div>
+                ${sample(f)}
+                ${f.box ? cropSlot(cap, f.n) : ""}
+                ${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ""}
+                ${S.rules[f.rule]?.why ? `<details><summary>Why this matters</summary><pre>${esc(S.rules[f.rule].why)}</pre></details>` : ""}
+                <details><summary>Measured</summary><pre class="mono">${esc(JSON.stringify(f.measured, null, 1))}</pre></details>
+                <div class="actions"><button class="btn" id="copy">Copy for agent</button></div>
+              </div></div>` : `
+            <div class="row" data-row="${f.n}"><div class="head"><span class="num">${f.n}</span><span class="dot ${f.severity}"></span>
+              <span class="title">${esc(TITLES[f.rule] || f.rule)}</span><span class="line">${esc(subject(f))}</span></div></div>`).join("")
+            : `<div class="all-clear"><b>Nothing to fix here</b><span class="when">This screen passed every rule.</span></div>`}
+          ${F.ignored.length ? `<details style="margin-top:8px"><summary>${F.ignored.length} ignored by lens.yml</summary><pre>${esc(F.ignored.map(x => `${x.rule}: ${x.message} (${x.why_ignored})`).join("\n"))}</pre></details>` : ""}
+          ${F.crashed_rules.length ? `<div class="banner"><b>A rule crashed</b>${F.crashed_rules.map(x => `<div>${esc(x.rule)}: ${esc(x.error)}</div>`).join("")}</div>` : ""}
+          </div>
         </div>
       </div>`;
-    $("#back").onclick = () => go(run);
-    $("#tTree").onclick = () => { state.showTree = !state.showTree; draw(); };
-    $("#tOcr").onclick = () => { state.showOcr = !state.showOcr; draw(); };
-    bindFilters(draw);
-    const hot = (n, on) => document.querySelectorAll(`[data-n="${n}"]`).forEach(el => el.classList.toggle("hot", on));
-    document.querySelectorAll("[data-n]").forEach(el => {
-      el.onmouseenter = () => hot(el.dataset.n, true); el.onmouseleave = () => hot(el.dataset.n, false); });
+    $("#back").onclick = () => go(run, null, S.tab);
+    $("#oTree").onchange = e => { S.overlays.tree = e.target.checked; draw(); };
+    $("#oOcr").onchange = e => { S.overlays.ocr = e.target.checked; draw(); };
+    $$("[data-row]").forEach(el => el.onclick = () => { const n = +el.dataset.row; if (n !== sel) { sel = n; draw(); } });
+    $$("[data-pin]").forEach(el => el.onclick = () => { sel = +el.dataset.pin; draw(); $(`[data-row="${sel}"]`)?.scrollIntoView({ block: "nearest" }); });
+    const cp = $("#copy"); if (cp) cp.onclick = () => copy(s);
+    fillCrops(list);
   };
   draw();
+  document.onkeydown = e => {
+    if (e.target.matches("input")) return;
+    if (e.key === "Escape") return go(run, null, S.tab);
+    const i = list.findIndex(f => f.n === sel);
+    if ((e.key === "ArrowDown" || e.key === "j") && i < list.length - 1) { sel = list[i + 1].n; draw(); e.preventDefault(); }
+    if ((e.key === "ArrowUp" || e.key === "k") && i > 0) { sel = list[i - 1].n; draw(); e.preventDefault(); }
+  };
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape" && state.run) go(state.run); });
 boot();
 </script>
 </body>
