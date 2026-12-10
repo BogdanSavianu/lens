@@ -6,7 +6,7 @@ enum Presenting {
     /// Each rule in plain words; a project's own rules fall back to their summary.
     static let titles: [String: String] = [
         "text.contrast": "Hard to read", "text.null": "Shows null or nan",
-        "text.placeholder-dash": "A dash instead of a value", "text.unexposed": "Text VoiceOver can't reach",
+        "text.placeholder-dash": "A dash instead of a value", "text.label-not-drawn": "A label that isn't drawn", "text.unexposed": "Text VoiceOver can't reach",
         "text.truncated": "Text cut short", "text.repeated-number": "The same number twice",
         "layout.overlap": "Overlapping", "layout.clipped": "Off the edge of the screen",
         "layout.near-miss": "Nearly lined up", "touch.target": "Too small to tap",

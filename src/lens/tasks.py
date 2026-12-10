@@ -27,7 +27,7 @@ SOURCE_GLOBS = ["*.swift", "*.m", "*.mm", "*.h", "*.xcstrings", "*.strings", "*.
 COLOURS = {"error": (220, 38, 38), "warn": (217, 119, 6), "info": (37, 99, 235)}
 SEVERITY_WORDS = {"error": "must fix", "warn": "should check", "info": "note"}
 TITLES = {
-    "text.contrast": "Hard to read", "text.null": "Shows null or nan", "text.placeholder-dash": "A dash instead of a value",
+    "text.contrast": "Hard to read", "text.null": "Shows null or nan", "text.label-not-drawn": "A label that isn't drawn", "text.placeholder-dash": "A dash instead of a value",
     "text.unexposed": "Text VoiceOver can't reach", "text.truncated": "Text cut short",
     "text.repeated-number": "The same number twice", "layout.overlap": "Overlapping",
     "layout.clipped": "Off the edge of the screen", "layout.near-miss": "Nearly lined up",
@@ -46,6 +46,7 @@ def fixed_when(rule: str, measured: dict) -> str:
         "text.unexposed": "the drawn text is part of an element's accessibility label (VoiceOver reads it), or the "
                           "drawing is marked decorative on purpose",
         "text.truncated": "the full text fits (no … at the end), at the sizes listed",
+        "text.label-not-drawn": "the label is drawn on the control and OCR reads it (and text.contrast passes it)",
         "touch.target": "the control's hit area is at least 44 × 44 pt (padding and contentShape count; the drawing "
                         "can stay small)",
         "layout.overlap": "the two elements no longer overlap",

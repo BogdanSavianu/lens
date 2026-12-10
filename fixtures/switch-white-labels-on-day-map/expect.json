@@ -1,3 +1,16 @@
-{"why": "fitness-app before 2026-12-10: the route style switch's labels white over the light map (Bogdan: as hard to read as ink on the night map). The pace chart's VoiceOver label also read 'nan'.",
- "flags": {"text.contrast": ["Heart", "Route"], "text.null": ["nan"]},
- "quiet": ["layout.clipped"]}
+{
+ "why": "fitness-app before 2026-12-10: the route style switch's labels white over the light map (Bogdan: as hard to read as ink on the night map). The pace chart's VoiceOver label also read 'nan'.",
+ "flags": {
+  "text.contrast": [
+   "Heart",
+   "Route"
+  ],
+  "text.null": [
+   "nan"
+  ]
+ },
+ "quiet": [
+  "layout.clipped",
+  "text.label-not-drawn"
+ ]
+}

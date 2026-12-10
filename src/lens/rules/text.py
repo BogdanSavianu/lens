@@ -229,3 +229,34 @@ def _dashes(scene):
         if PLACEHOLDER[3].search(t.text) and not any(e.index in seen for e in scene.elements_at(t.box)):
             yield Finding(message=f'"{t.text}" shows a dash for a value', box=t.box,
                           measured={"text": t.text, "source": "ocr"})
+
+
+@rule("text.label-not-drawn", severity="error",
+      summary="A button's label is drawn",
+      why="A control whose accessibility label says 'Connect Health' but whose shape on screen is blank can't be "
+          "understood by anyone who sees it (fitness-app, 2026-12-11: the Connect Health button, a black capsule in "
+          "light and dark). Only controls shaped to hold text are checked, and only when nothing is drawn inside: "
+          "an icon button draws its icon and passes.",
+      options={"min_height_pt": 20, "max_height_pt": 64, "min_aspect": 1.8, "max_detail": 0.02})
+def label_not_drawn(scene, opts):
+    import numpy as np
+    for e in scene.visible():
+        x, y, w, h = e.frame
+        if not e.is_control or sum(c.isalpha() for c in e.label) < 3:
+            continue
+        if not (opts["min_height_pt"] <= h <= opts["max_height_pt"] and w >= opts["min_aspect"] * h):
+            continue   # not shaped like a button that holds text
+        if scene.texts_in(e.frame, share=0.5):
+            continue   # OCR read something inside: drawn (contrast is text.contrast's job)
+        inner = scene.crop((x + 0.3 * h, y + 0.25 * h, w - 0.6 * h, h * 0.5))   # inside the rounded ends
+        if inner.size == 0:
+            continue
+        lum = inner.astype(float) @ [0.2126, 0.7152, 0.0722]
+        detail = float((np.abs(lum - np.median(lum)) > 40).mean())
+        if detail > opts["max_detail"]:
+            continue   # something is drawn (an icon, a picture): not blank
+        yield Finding(message=f'{e.name()} is labelled "{e.label[:50]}" but nothing is drawn on it',
+                      box=e.frame, elements=[e.name()] + ([f'"{e.label[:50]}"'] if e.identifier else []),
+                      measured={"detail_share": round(detail, 4), "colour": [round(v) for v in np.median(inner.reshape(-1, 3), axis=0)]},
+                      hint="draw the label in a colour that stands out from the button (it may be the same colour as "
+                           "its background), or check it isn't hidden, clipped or faded out")

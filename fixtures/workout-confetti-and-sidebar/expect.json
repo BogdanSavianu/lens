@@ -12,7 +12,8 @@
   ]
  },
  "quiet": [
-  "layout.overlap"
+  "layout.overlap",
+  "text.label-not-drawn"
  ],
  "not_flags": {
   "text.unexposed": [
