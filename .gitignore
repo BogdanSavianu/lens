@@ -4,3 +4,5 @@ __pycache__/
 .lens/
 .pytest_cache/
 dist/
+.claude/skills/
+.claude/settings.local.json
