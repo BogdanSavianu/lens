@@ -59,7 +59,7 @@ needs labels from screens it hasn't seen: another run, another app.
 | `text.label-not-drawn` | 1 of 1 | person |
 | `text.unexposed` | 1 of 1 after the change (4 false ones cleared) | person |
 | `touch.target` | nothing flagged (20 false ones cleared) | no bad case yet |
-| `text.null` | 1 flag: the route chart's VoiceOver label reads "nan" | awaiting a person's call |
+| `text.null` | its 1 flag was the simulator's reading of a slider's position (NaN), not what VoiceOver says: cleared | no bad case yet |
 | `motion.edge-jitter` | — | person |
 | `motion.settles` | — | Lens's own (a natural slosh) |
 | `layout.*`, `text.truncated`, `text.repeated-number` | never flagged | no bad case yet |

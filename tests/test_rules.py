@@ -129,3 +129,12 @@ def test_placeholder_dash_flags_missing_values_but_not_ranges_separators_or_lege
                     node("StaticText", (20, 240, 200, 20), "rings come from Fitness — change them there")],
                    name="not-dashes")
     assert run(good, "text.placeholder-dash") == []
+
+
+def test_a_sliders_numeric_position_is_not_text(capture):
+    """The simulator reports a slider's AXValue as its position (0.5) and an adjustable view with a text value as NaN;
+    VoiceOver says neither. Lens read the route chart as "Pace along the run nan" (fitness-app, 2026-12-11)."""
+    chart = capture([node("Slider", (20, 40, 300, 120), "Pace along the run", "chart", value="nan")], name="chart")
+    assert run(chart, "text.null") == []
+    named = capture([node("Button", (20, 40, 100, 44), "Total", "total", value="nan")], name="named")
+    assert len(run(named, "text.null")) == 1          # a nan a button reads is still a missing value

@@ -61,15 +61,31 @@ class Element:
                 "depth": self.depth, "parent": self.parent}
 
 
+def _numeric(v) -> bool:
+    if isinstance(v, (int, float)):
+        return True
+    try:
+        float(str(v))                  # "0.5", "nan", "inf"
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
 def flatten(nodes: list[dict]) -> list[Element]:
     out: list[Element] = []
 
     def walk(n: dict, depth: int, parent: int | None) -> None:
         f = n.get("frame") or {}
-        e = Element(index=len(out), type=str(n.get("type") or n.get("role") or ""),
+        kind = str(n.get("type") or n.get("role") or "")
+        value = n.get("AXValue")
+        # a slider's AXValue is its position as a number (0.5), not what VoiceOver says ("50%"); an adjustable view
+        # whose value is text has no position, and the simulator's bridge reports NaN: the route chart read
+        # "Pace along the run nan" while VoiceOver says "at 0.0 km" (fitness-app, 2026-12-11)
+        if kind == "Slider" and _numeric(value):
+            value = None
+        e = Element(index=len(out), type=kind,
                     label=str(n.get("AXLabel") or "").strip(), identifier=str(n.get("AXUniqueId") or ""),
-                    value=str(n.get("AXValue") or "").strip() if not isinstance(n.get("AXValue"), (int, float))
-                    else str(n.get("AXValue")),
+                    value=str(value or "").strip() if not isinstance(value, (int, float)) else str(value),
                     frame=(float(f.get("x", 0)), float(f.get("y", 0)), float(f.get("width", 0)),
                            float(f.get("height", 0))),
                     enabled=bool(n.get("enabled", True)), depth=depth, parent=parent,

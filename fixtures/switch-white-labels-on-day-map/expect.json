@@ -1,12 +1,9 @@
 {
- "why": "fitness-app before 2026-12-10: the route style switch's labels white over the light map (Bogdan: as hard to read as ink on the night map). The pace chart's VoiceOver label also read 'nan'.",
+ "why": "fitness-app before 2026-12-10: the route style switch's labels white over the light map (Bogdan: as hard to read as ink on the night map). The pace chart's VoiceOver label also read 'nan'. The route chart's 'nan' is the simulator bridge's reading of an adjustable view's position, not what VoiceOver says ('at 0.0 km'): not a flaw (Bogdan's labels, 2026-12-11).",
  "flags": {
   "text.contrast": [
    "Heart",
    "Route"
-  ],
-  "text.null": [
-   "nan"
   ]
  },
  "quiet": [
@@ -14,7 +11,11 @@
   "text.label-not-drawn"
  ],
  "called_by": {
-  "text.contrast": "person: Bogdan 2026-12-10 (white labels on the day map, as hard to read as ink)",
-  "text.null": "lens: the route chart's VoiceOver label reads 'nan' (awaiting Bogdan's call)"
+  "text.contrast": "person: Bogdan 2026-12-10 (white labels on the day map, as hard to read as ink)"
+ },
+ "not_flags": {
+  "text.null": [
+   "nan"
+  ]
  }
 }
