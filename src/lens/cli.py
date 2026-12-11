@@ -188,12 +188,13 @@ def _run_motions(cfg: C.Config, args, out: Out) -> int:
     if not names:
         raise ConfigError(f"no motion matches {', '.join(args.motion)}"
                           + (f" (known: {', '.join(cfg.motions)})" if cfg.motions else " (lens.yml has no motions:)"))
+    build = cfg.app.motion_build or cfg.app.build
     if args.build:
-        if not cfg.app.build:
-            raise ConfigError("--build needs app.build in lens.yml")
+        if not build:
+            raise ConfigError("--build needs app.motion_build (or app.build) in lens.yml")
         from .device.simulator import run_hook
-        out.log(f"building: {cfg.app.build}")
-        run_hook(cfg.app.build, cfg.root, timeout=1800)
+        out.log(f"building: {build}")
+        run_hook(build, cfg.root, timeout=1800)
     results = []
     for i, name in enumerate(names):
         spec = cfg.motions[name]
@@ -203,7 +204,7 @@ def _run_motions(cfg: C.Config, args, out: Out) -> int:
             from .motion.spec import with_phases
             spec = with_phases(spec, json.loads((d / "marks.json").read_text()))
         out.log(f"judging {name}")
-        r = judge(video, spec, cfg.rules, args.fail_on or cfg.fail_on)
+        r = judge(video, spec, cfg.rules, args.fail_on or cfg.fail_on, filmstrip=d / "filmstrip.png")
         (d / "result.json").write_text(json.dumps(r, indent=1, ensure_ascii=False))
         results.append({**r, "path": str(d)})
     verdicts = {r["verdict"] for r in results}
@@ -383,7 +384,8 @@ def _motion_lines(r: dict) -> list[str]:
     head = {"pass": "✓", "fail": "✗", "cannot-judge": "?"}[r["verdict"]]
     lines = [f"{head} {r['motion']}: {r['verdict']} ({Path(r['video']).name}, {r['duration']} s)"]
     if r["verdict"] == "cannot-judge":
-        return lines + [f"  {r['reason']}", f"  {r['hint']}" if r.get("hint") else ""]
+        return lines + [f"  {r['reason']}", f"  {r['hint']}" if r.get("hint") else ""] \
+            + ([f"  filmstrip: {r['filmstrip']}"] if r.get("filmstrip") else [])
     lines += [f"  pacing: " + ", ".join((f"{n} {v['new_frames_per_s']:.0f} new frames a second over {v['fast_s']} s of fast motion"
                                           if v["new_frames_per_s"] is not None else f"{n} not judged ({v['fast_s']} s of fast motion)")
                                          for n, v in r["pacing"].items())]
@@ -395,6 +397,8 @@ def _motion_lines(r: dict) -> list[str]:
         lines.append(f"  [{f['severity']}] {f['rule']}: {f['message']}")
     for c in r.get("crashed", []):
         lines.append(f"  [crash] {c['rule']}: {c['error']}")
+    if r.get("filmstrip"):
+        lines.append(f"  filmstrip: {r['filmstrip']}")
     return lines
 
 
@@ -404,7 +408,7 @@ def cmd_judge_video(args, out: Out) -> int:
     from .motion.judge import judge
     cfg = _load(args)
     spec = _motion(cfg, args.motion, args.marks)
-    r = judge(Path(args.video), spec, cfg.rules, cfg.fail_on)
+    r = judge(Path(args.video), spec, cfg.rules, cfg.fail_on, filmstrip=Path(args.filmstrip) if args.filmstrip else None)
     out.data(r, _motion_lines(r))
     return {"pass": PASS, "fail": 1, "cannot-judge": CANNOT_JUDGE}[r["verdict"]]
 
@@ -655,6 +659,7 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("video", help="the recording (simctl io recordVideo, .mp4 or .mov)")
     r.add_argument("--motion", "-m", required=True, help="the motion in lens.yml whose regions and checks to use")
     r.add_argument("--marks", help="a JSON file of phase → seconds into the recording, instead of the motion's phases")
+    r.add_argument("--filmstrip", help="also write the filmstrip here (a .png)")
     r = sub.add_parser("clip", parents=[common], help="cut part of a recording into a motion fixture")
     r.add_argument("video")
     r.add_argument("name", help="the fixture's name")

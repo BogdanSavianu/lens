@@ -1,9 +1,9 @@
 # Motion
 
 Slice 1 judges still screens. Motion judges what moves (a drink sloshing, a loop, a transition) from a recording of
-the simulator. Steps 1–3 of the plan below are built: recording, frame decoding, pacing and the refusal, and the
-first two checks, each proven on fitness-app's kept cup recordings. Filmstrips, goldens, state traces and the app's
-Motion view come next.
+the simulator. Built: recording, frame decoding, pacing and the refusal, the first two checks (each proven on
+fitness-app's kept cup recordings) and filmstrips. A live run of fitness-app's cup (Release, 2026-12-11) passes with
+the same numbers as the kept good run. Goldens, state traces and the app's Motion view come next.
 
 ## Writing a motion
 
@@ -32,6 +32,9 @@ motions:
   launch can't shift them.
 - **`colours`** are what a region tracks: any of them, within ΔE `within` (CIELAB). Pick them from the art; the cup's are
   the print's strawberry and matcha.
+- **A Release build** for motions: `app.motion_path` and `app.motion_build` (Lens's screenshots can stay on Debug).
+  Motion is judged at real speed: fitness-app's Debug build ran the cup's solver at 37 % of real time and drew 10
+  frames a second, which Lens refuses.
 - Other keys:
   - `look` and `screen` (defaults: the first look and the default screen);
   - `scale`: pixels per point, 3 on today's iPhones;
@@ -41,8 +44,8 @@ motions:
 
 | Command | What it does |
 |---|---|
-| `lens run --motion cup-lean` | Warm up (one launch), record, judge. Writes `.lens/motions/<stamp>-<name>/`: `video.mp4`, `marks.json`, `result.json`. Globs work: `--motion 'cup-*'` |
-| `lens judge-video <file> -m cup-lean [--marks marks.json]` | Judge a recording that's already made. `--marks` replaces the phases (`{phase: seconds}`; cup-review's `{"bare": {...}}` works too) |
+| `lens run --motion cup-lean [--build]` | Warm up (one launch), record, judge. Writes `.lens/motions/<stamp>-<name>/`: `video.mp4`, `marks.json`, `result.json`, `filmstrip.png`. Globs work: `--motion 'cup-*'`. `--build`/`--install` use the motion build |
+| `lens judge-video <file> -m cup-lean [--marks marks.json] [--filmstrip out.png]` | Judge a recording that's already made. `--marks` replaces the phases (`{phase: seconds}`; cup-review's `{"bare": {...}}` works too) |
 | `lens clip <file> <name> -m cup-lean --from 8.2 --to 12.2` | Cut part of a recording into a motion fixture (the region at half size, its phases moved to the clip) |
 | `lens prove` | Proves motion fixtures with the rest |
 
@@ -56,8 +59,12 @@ The exit codes are slice 1's: 0 pass, 1 findings, 2 couldn't judge.
 - **Nothing moved** from the first phase on: the motion didn't play.
 - **No check could judge anything.** For example, the app never marked the phases: a first launch on a just-booted
   simulator stalled fitness-app for 30 s, and its script ran every phase at once before it drew (2026-12-11).
-- Before recording, Lens launches the app once, then waits up to a minute for the Mac's load to fall under half its
-  cores.
+- Before recording, Lens launches the app once, then waits up to 30 s for the Mac's load to fall under its core
+  count (not straight after a build). The pacing check, not the load, is what refuses a slow run.
+
+**The filmstrip** shows one frame per phase (its middle), then each finding at its worst moment with its region in red.
+Look at it before trusting a verdict: it shows whether the motion played (the drink leaning each way), which no
+number does.
 
 ## The checks
 
@@ -92,7 +99,7 @@ not a bug: no kept recording shows a drink that never sleeps.
 
 1. **Flashes** (WCAG's three a second) and **one-frame snaps.** No kept recording shows either; each needs one that
    does before its rule can be proven.
-2. **Filmstrips, goldens and `lens accept`.**
+2. **Goldens and `lens accept`** (a run's measures per phase kept as the baseline, later runs compared with it).
 3. **State traces** (`-lensTrace <area>`: the app writes its own numbers per frame). This touches the cup's code, where
    another session has uncommitted work.
 4. **The cup's own checks from `cup-review.py`** (cuts, glass through the drink, blobs, the lid) as fitness-app rules

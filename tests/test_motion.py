@@ -54,3 +54,15 @@ def test_phases_the_app_never_marked_are_not_a_pass():
     spec.checks = {"motion.settles": {"region": "drink", "phases": ["end"]}}
     r = judge(folder / "clip.mp4", with_phases(spec, {"shake": 0.0}))   # "end" never marked
     assert r["verdict"] == "cannot-judge" and "didn't mark" in r["reason"]
+
+
+def test_the_filmstrip_shows_each_phase_and_the_worst_moment(tmp_path):
+    from PIL import Image
+    R.load_builtins()
+    folder = FIXTURES / "motion-drink-edge-from-columns"
+    spec = parse("m", json.loads((folder / "motion.json").read_text()), "motion.json")
+    spec.checks = {"motion.edge-jitter": spec.checks["motion.edge-jitter"]}
+    r = judge(folder / "clip.mp4", spec, filmstrip=tmp_path / "strip.png")
+    assert r["verdict"] == "fail" and len(spec.phases) == 1 and len(r["findings"]) == 1
+    strip = Image.open(r["filmstrip"])
+    assert strip.width > 2 * 200 and strip.height > 200     # two tiles: the phase, then the jitter's worst moment

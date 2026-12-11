@@ -25,6 +25,8 @@ class App:
     path: str | None = None        # the built .app to install (relative to the project root)
     build: str | None = None       # a shell command that builds it; run by `lens run --build`
     base_args: list[str] = field(default_factory=list)
+    motion_path: str | None = None   # a Release build for motions (Debug can run the app's work several times slower)
+    motion_build: str | None = None  # the command that builds it; run by `lens run --motion … --build`
 
 
 @dataclass
@@ -198,7 +200,8 @@ def load(path: Path | None = None) -> Config:
 
     a = _need(raw, "app", "lens.yml", dict)
     app = App(bundle=str(_need(a, "bundle", "app")), path=a.get("path"), build=a.get("build"),
-              base_args=_strs(a.get("base_args"), "app.base_args"))
+              base_args=_strs(a.get("base_args"), "app.base_args"),
+              motion_path=a.get("motion_path"), motion_build=a.get("motion_build"))
 
     d = _need(raw, "device", "lens.yml", dict)
     from .device.devicehub import FOLDS, TURNS

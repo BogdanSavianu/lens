@@ -8,9 +8,7 @@
  "scale": 1.5,
  "min_frame_rate": 30.0,
  "phases": {
-  "lean 25° right": 0.0,
-  "lean 45° left": 0.0,
-  "upright": 3.998
+  "lean 45° left": 0.0
  },
  "regions": {
   "drink": {
@@ -33,7 +31,6 @@
   "motion.edge-jitter": {
    "region": "drink",
    "phases": [
-    "lean 25° right",
     "lean 45° left"
    ]
   },

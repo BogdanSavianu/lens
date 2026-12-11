@@ -37,9 +37,15 @@ def make(video: Path, spec: MotionSpec, region: str, start: float, end: float, d
     return dest
 
 
-def shift_phases(phases: dict[str, float], start: float, end: float) -> dict[str, float]:
+def shift_phases(phases: dict[str, float], start: float, end: float, min_s: float = 0.05) -> dict[str, float]:
     """The phases as a clip of [start, end) sees them: the one under way at its start begins at 0, earlier ones are
-    dropped, later ones move with it, and those after its end are gone."""
-    before = [n for n, t in phases.items() if t <= start]
-    return {n: round(max(0.0, t - start), 3) for n, t in phases.items()
-            if t < end and (t > start or (before and n == before[-1]))}
+    dropped, later ones move with it, those after its end are gone, and so is any with under `min_s` inside the clip
+    (a cut a few milliseconds off a mark would otherwise keep a sliver of the phase before it)."""
+    names = list(phases)
+    out = {}
+    for i, n in enumerate(names):
+        t0 = max(phases[n], start)
+        t1 = min(phases[names[i + 1]] if i + 1 < len(names) else end, end)
+        if t1 - t0 >= min_s:
+            out[n] = round(t0 - start, 3)
+    return out

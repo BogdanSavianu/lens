@@ -41,9 +41,10 @@ def record(config: Config, spec: MotionSpec, out: Path, log: Callable[[str], Non
     sim = Simulator.find(config.device.simulator)
     log(f"simulator {sim.name} ({sim.runtime}, {sim.state.lower()})")
     sim.boot()
-    if install and config.app.path:
-        log(f"installing {config.app.path}")
-        sim.install(config.root / config.app.path)
+    app = config.app.motion_path or config.app.path
+    if install and app:
+        log(f"installing {app}")
+        sim.install(config.root / app)
     sim.clean_status_bar()
     sim.set_look(look.appearance, look.contrast, look.content_size)
     args = [*config.app.base_args, *look.args, *(scene.args if scene else []), *spec.args]
@@ -104,11 +105,15 @@ def warm_up(sim: Simulator, bundle: str, args: list[str], scene, log: Callable[[
     time.sleep(seconds)
     sim.terminate(bundle)
     cpus = os.cpu_count() or 8
-    for _ in range(30):                      # up to a minute for the load to fall under half the cores
-        if os.getloadavg()[0] < cpus * 0.5:
-            break
+    # up to 30 s for the load to fall under the core count (a booted simulator alone keeps it near 9 on 11 cores;
+    # the pacing check is what refuses a run drawn too slowly, this only avoids recording straight after a build)
+    for _ in range(15):
+        if os.getloadavg()[0] < cpus:
+            log(f"load {os.getloadavg()[0]:.1f} on {cpus} cores")
+            return
         time.sleep(2)
-    log(f"load {os.getloadavg()[0]:.1f} on {cpus} cores")
+    log(f"load still {os.getloadavg()[0]:.1f} on {cpus} cores after 30 s (a build just ran?); recording anyway: "
+        "the pacing check refuses the run if the app drew too few frames")
 
 
 def phases_from_log(sim: Simulator, bundle: str, spec: MotionSpec, started: float) -> dict[str, float]:

@@ -10,6 +10,9 @@ app:
   path: ios/build/sim/Build/Products/Debug-iphonesimulator/FitnessApp.app   # installed by --install/--build
   build: xcodebuild … build                # run by `lens run --build`, from the repo root
   base_args: [-resetCache, "YES"]          # every launch gets these first
+  motion_path: ios/build/sim-release/Build/Products/Release-iphonesimulator/FitnessApp.app
+  motion_build: xcodebuild … -configuration Release … build   # optional: motions are judged at real speed, so
+                                           # `lens run --motion --build/--install` use these when given
 
 device:
   simulator: 652908F2-…                    # a name or a UDID (required)

@@ -1,4 +1,5 @@
-"""Judging one recording against its motion: pacing first (a run drawn too slowly can't be judged), then the checks."""
+"""Judging one recording against its motion: pacing first (a run drawn too slowly can't be judged), then the checks,
+then (when asked) the filmstrip."""
 from __future__ import annotations
 
 import time
@@ -10,10 +11,20 @@ from .recording import Recording
 from .spec import MotionSpec
 
 
-def judge(path: Path, spec: MotionSpec, config_rules: dict | None = None, fail_on: str = "error") -> dict:
+def judge(path: Path, spec: MotionSpec, config_rules: dict | None = None, fail_on: str = "error",
+          filmstrip: Path | None = None) -> dict:
     t = time.monotonic()
     rec = Recording(path, spec)
-    out = {"motion": spec.name, "video": str(path), "duration": round(rec.duration, 2),
+    r = _verdict(rec, spec, config_rules, fail_on)
+    r["seconds"] = round(time.monotonic() - t, 1)
+    if filmstrip:
+        from .filmstrip import write
+        r["filmstrip"] = str(write(rec, r, filmstrip))
+    return r
+
+
+def _verdict(rec: Recording, spec: MotionSpec, config_rules: dict | None, fail_on: str) -> dict:
+    out = {"motion": spec.name, "video": str(rec.path), "duration": round(rec.duration, 2),
            "phases": {p: [round(v, 2) for v in rec.span(p)] for p in spec.phases}}
     try:
         out["pacing"] = rec.check_pacing()
@@ -27,5 +38,4 @@ def judge(path: Path, spec: MotionSpec, config_rules: dict | None = None, fail_o
                 "findings": [], "measured": rec.measured}
     failing = [f for f in findings if R.SEVERITY_ORDER[f.severity] <= R.SEVERITY_ORDER[fail_on]]
     return {**out, "verdict": "fail" if failing or crashed else "pass",
-            "findings": [f.to_json() for f in findings], "crashed": crashed, "measured": rec.measured,
-            "seconds": round(time.monotonic() - t, 1)}
+            "findings": [f.to_json() for f in findings], "crashed": crashed, "measured": rec.measured}

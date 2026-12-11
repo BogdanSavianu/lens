@@ -45,7 +45,8 @@ CONFIG = {
         "name": {"type": "string"},
         "app": {"type": "object", "required": ["bundle"], "properties": {
             "bundle": {"type": "string"}, "path": {"type": "string"}, "build": {"type": "string"},
-            "base_args": {"type": "array", "items": {"type": "string"}}}},
+            "base_args": {"type": "array", "items": {"type": "string"}},
+            "motion_path": {"type": "string"}, "motion_build": {"type": "string"}}},
         "device": {"type": "object", "required": ["simulator"], "properties": {
             "simulator": {"type": "string"},
             "runtime": {"type": "string"},
