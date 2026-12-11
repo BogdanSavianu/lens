@@ -69,12 +69,12 @@ def test_the_filmstrip_shows_each_phase_and_the_worst_moment(tmp_path):
 
 
 def test_a_check_of_what_was_drawn_where_requires_the_apps_truth_render():
-    """Lens never guesses from the art what was drawn where: a motion without a truth render is refused, with what the
+    """Lens never guesses from the art what was drawn where: a motion without a truth copy is refused, with what the
     app must expose."""
     R.load_builtins()
-    folder = FIXTURES / "motion-drink-whole-at-a-lean"
+    folder = FIXTURES / "motion-drink-edge-plane"
     m = json.loads((folder / "motion.json").read_text())
-    m.pop("truth")
+    m["checks"] = {"motion.truth-holes": {"region": "drink"}}
     with pytest.raises(ConfigError, match="needs the app's truth render") as e:
         judge(folder / "clip.mp4", parse("m", m, "motion.json"))
-    assert "launch argument" in e.value.hint
+    assert "same frame" in e.value.hint

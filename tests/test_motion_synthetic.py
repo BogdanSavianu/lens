@@ -134,15 +134,18 @@ def test_settles_tells_a_dying_slosh_from_one_that_never_stops(tmp_path, decay, 
 
 # ---- truth renders: holes ----
 
-TRUTH = {"args": [], "classes": {"strawberry": "#FF0000", "matcha": "#00FF00", "glass": "#0000FF"}}
+TRUTH = {"args": [], "region": "truth", "scale": 1.0,
+         "classes": {"strawberry": "#FF0000", "matcha": "#00FF00", "glass": "#0000FF"}}
 HOLES = {"motion.truth-holes": {"region": "liquid", "phases": ["held"]}}
+BOTH = {"liquid": {"box": [0, 0, 200, 160], "colours": ["#CB6560"]}, "truth": {"box": [200, 0, 200, 160]}}
 
 
 def truth_judge(tmp_path, name, frame_at, ts=None):
+    """The drawing and its truth copy side by side in the same frames, as the app draws them: one recording."""
     ts = ts or times(3.0, 60)
-    art = recording(tmp_path, f"{name}-art", ts, lambda t: liquid(*lean_then_hold(t)))
-    truth = recording(tmp_path, f"{name}-truth", ts, frame_at)
-    return judge(art, spec(checks=HOLES, truth=TRUTH), truth=truth)
+    both = lambda t: np.concatenate([liquid(*lean_then_hold(t)), frame_at(t)], axis=1)
+    path = recording(tmp_path, name, ts, both)
+    return judge(path, spec(checks=HOLES, truth=TRUTH, regions=BOTH))
 
 
 def truth_frame(t, hole=None, colour=T_RED):
@@ -173,8 +176,7 @@ def test_truth_holes_flag_only_glass_enclosed_by_drink(tmp_path, name, hole, col
 
 def test_unclassed_pixels_inside_the_drink_are_not_holes(tmp_path):
     """The app leaves a part that isn't glass (the straw) transparent: the page behind shows, which is no class."""
-    r = truth_judge(tmp_path, "straw", lambda t: truth_frame(t, (140, 0, 160, H), BG and T_RED) if False else
-                    _with_straw(truth_frame(t)))
+    r = truth_judge(tmp_path, "straw", lambda t: _with_straw(truth_frame(t)))
     assert r["verdict"] == "pass", r["measured"]
 
 
@@ -197,3 +199,24 @@ def test_a_motion_meant_to_be_still_is_judged(tmp_path):
     path = recording(tmp_path, "rest", times(3.0, 60), lambda t: liquid(120, 0))
     r = judge(path, spec(expect_movement=False, checks={"motion.settles": {"region": "liquid"}}))
     assert r["verdict"] == "pass", r.get("reason")
+
+
+def test_a_truth_copy_at_another_scale_reports_holes_in_the_drawings_points(tmp_path):
+    """The app draws its truth copy smaller (fitness-app: 0.42): a hole's size is given in the real drawing's points."""
+    ts = times(3.0, 60)
+    small = lambda t: np.asarray(__import__("PIL.Image", fromlist=["Image"]).fromarray(
+        truth_frame(t, (120, 200, 160, 215) if t > 1.2 else None)).resize((W // 2, H // 2), 0))
+    both = lambda t: np.concatenate([liquid(*lean_then_hold(t)), np.pad(small(t), ((0, H // 2), (0, W // 2), (0, 0)),
+                                                                         constant_values=200)], axis=1)
+    path = recording(tmp_path, "half", ts, both)
+    truth = {**TRUTH, "scale": 0.5}
+    regions = {"liquid": BOTH["liquid"], "truth": {"box": [200, 0, 100, 80]}}
+    r = judge(path, spec(checks=HOLES, truth=truth, regions=regions))
+    worst = [m["worst_pt2"] for m in r["measured"] if m["rule"] == "motion.truth-holes"][0]
+    assert r["verdict"] == "fail" and 200 <= worst <= 330, worst      # the hole is 40 × 15 px = 267 pt² at 1.5 px/pt
+
+
+def test_a_truth_copy_must_be_in_the_same_frames():
+    """Lens never pairs a drawing with a truth render from another launch: a chaotic motion differs between launches."""
+    with pytest.raises(Exception, match="same frame"):
+        spec(truth={"args": [], "classes": TRUTH["classes"]})

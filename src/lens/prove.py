@@ -87,10 +87,6 @@ def _prove_motion(folder: Path, expect: dict) -> dict:
     wanted = set(expect.get("flags", {})) | set(expect.get("quiet", []))
     spec.checks = {rid: o for rid, o in spec.checks.items() if rid in wanted}
     rec = Recording(folder / "clip.mp4", spec)
-    if (folder / "truth.mp4").exists():
-        from .motion.spec import with_phases
-        m = json.loads((folder / "motion.json").read_text())
-        rec.truth = Recording(folder / "truth.mp4", with_phases(spec, m.get("truth_phases") or spec.phases))
     checks = []
     try:
         pacing = rec.check_pacing()

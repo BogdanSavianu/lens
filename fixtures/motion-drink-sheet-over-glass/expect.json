@@ -1,9 +1,0 @@
-{
- "why": "fitness-app's cup at 78 kcal, Release, recorded live 2026-12-11 with its truth render (-cupTruth YES): 0.4 s into the shake a thin sheet of strawberry floats above the drink from the right wall to the straw, dry glass under it. The real render shows the same band at the same moment of its own run (the flaw reported 2026-12-09: glass showing in a band under the top mid-shake).",
- "flags": {
-  "motion.truth-holes": [
-   "cup",
-   "shake"
-  ]
- }
-}

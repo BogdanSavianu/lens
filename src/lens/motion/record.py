@@ -47,20 +47,19 @@ def record(config: Config, spec: MotionSpec, out: Path, log: Callable[[str], Non
         sim.install(config.root / app)
     sim.clean_status_bar()
     sim.set_look(look.appearance, look.contrast, look.content_size)
-    args = [*config.app.base_args, *look.args, *(scene.args if scene else []), *spec.args]
+    # the truth copy (spec.truth) is drawn in the same launch, beside the real drawing, from the same state
+    args = [*config.app.base_args, *look.args, *(scene.args if scene else []), *spec.args,
+            *(spec.truth["args"] if spec.truth else [])]
     warm_up(sim, config.app.bundle, args, scene, log)
     meta = {"motion": spec.name, "args": args, "screen": screen, "look": look.name, "simulator": sim.name,
             "runtime": sim.runtime, "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     meta["run"] = _take(sim, config, spec, scene, display, args, out / "video.mp4", out / "marks.json", log)
-    if spec.truth:   # the same motion again, drawn as the app's truth render
-        meta["truth"] = _take(sim, config, spec, scene, display, [*args, *spec.truth["args"]], out / "truth.mp4",
-                              out / "truth-marks.json", log, label="truth render")
     (out / "meta.json").write_text(json.dumps(meta, indent=1))
     return out / "video.mp4"
 
 
 def _take(sim: Simulator, config: Config, spec: MotionSpec, scene, display, args: list[str], video: Path, marks_file: Path,
-          log: Callable[[str], None], label: str = "") -> dict:
+          log: Callable[[str], None]) -> dict:
     """One recording: start the recorder, launch, wait out `seconds`, stop; then the phases from the app's log."""
     cmd = ["xcrun", "simctl", "io", sim.udid, "recordVideo", *sim.display_arg(display), "--codec=h264", "--force", str(video)]
     rec = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)
@@ -76,7 +75,7 @@ def _take(sim: Simulator, config: Config, spec: MotionSpec, scene, display, args
         rec.kill()
         raise CannotJudge(f"simctl's recorder didn't start: {' '.join(cmd)}")
     try:
-        log(f"recording {spec.name}{f' ({label})' if label else ''} for {spec.seconds:.0f} s: {' '.join(args)}")
+        log(f"recording {spec.name} for {spec.seconds:.0f} s: {' '.join(args)}")
         pid = sim.launch(config.app.bundle, args, env=scene.env if scene else None)
         launched = time.time() - started
         if scene and scene.url:

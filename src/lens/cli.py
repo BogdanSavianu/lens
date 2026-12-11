@@ -205,10 +205,7 @@ def _run_motions(cfg: C.Config, args, out: Out) -> int:
             from .motion.spec import with_phases
             spec = with_phases(spec, json.loads((d / "marks.json").read_text()))
         out.log(f"judging {name}")
-        truth = d / "truth.mp4" if (d / "truth.mp4").exists() else None
-        tm = json.loads((d / "truth-marks.json").read_text()) if (d / "truth-marks.json").exists() else None
-        r = judge(video, spec, cfg.rules, args.fail_on or cfg.fail_on, filmstrip=d / "filmstrip.png", truth=truth,
-                  truth_marks=tm)
+        r = judge(video, spec, cfg.rules, args.fail_on or cfg.fail_on, filmstrip=d / "filmstrip.png")
         (d / "result.json").write_text(json.dumps(r, indent=1, ensure_ascii=False))
         results.append({**r, "path": str(d)})
     verdicts = {r["verdict"] for r in results}
@@ -418,9 +415,7 @@ def cmd_judge_video(args, out: Out) -> int:
             raise ConfigError(f"{args.motion} doesn't list {', '.join(unknown)} (its checks: {', '.join(spec.checks)})")
         spec = copy.copy(spec)
         spec.checks = {rid: o for rid, o in spec.checks.items() if rid in args.rule}
-    tm = json.loads(Path(args.truth_marks).read_text()) if args.truth_marks else None
-    r = judge(Path(args.video), spec, cfg.rules, cfg.fail_on, filmstrip=Path(args.filmstrip) if args.filmstrip else None,
-              truth=Path(args.truth) if args.truth else None, truth_marks=tm.get("bare", tm) if tm else None)
+    r = judge(Path(args.video), spec, cfg.rules, cfg.fail_on, filmstrip=Path(args.filmstrip) if args.filmstrip else None)
     out.data(r, _motion_lines(r))
     return {"pass": PASS, "fail": 1, "cannot-judge": CANNOT_JUDGE}[r["verdict"]]
 
@@ -432,9 +427,7 @@ def cmd_clip(args, out: Out) -> int:
     spec = _motion(cfg, args.motion, args.marks)
     region = args.region or next(iter(spec.regions))
     dest = Path(args.dest) if args.dest else cfg.root / "lens" / "fixtures" / args.name
-    tm = json.loads(Path(args.truth_marks).read_text()) if args.truth_marks else None
-    make(Path(args.video), spec, region, args.start, args.end, dest, truth=Path(args.truth) if args.truth else None,
-         truth_marks=tm.get("bare", tm) if tm else None)
+    make(Path(args.video), spec, region, args.start, args.end, dest)
     out.data({"written": str(dest)}, f"cut to {dest}; say in expect.json what it must flag, pass or refuse")
     return PASS
 
@@ -674,9 +667,7 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--motion", "-m", required=True, help="the motion in lens.yml whose regions and checks to use")
     r.add_argument("--marks", help="a JSON file of phase → seconds into the recording, instead of the motion's phases")
     r.add_argument("--filmstrip", help="also write the filmstrip here (a .png)")
-    r.add_argument("--truth", help="the app's truth render of the same motion (checks that need it)")
     r.add_argument("--rule", "-r", action="append", help="only this check of the motion's (repeatable)")
-    r.add_argument("--truth-marks", help="the truth render's phase marks, as --marks")
     r = sub.add_parser("clip", parents=[common], help="cut part of a recording into a motion fixture")
     r.add_argument("video")
     r.add_argument("name", help="the fixture's name")
@@ -686,8 +677,6 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--to", dest="end", type=float, required=True)
     r.add_argument("--marks", help="phase → seconds, as for judge-video")
     r.add_argument("--dest", help="where to put it (default lens/fixtures/<name>)")
-    r.add_argument("--truth", help="also cut the app's truth render of the same motion")
-    r.add_argument("--truth-marks", help="the truth render's phase marks")
     sub.add_parser("app", parents=[common], help="open the Lens Mac app on this project")
     r = sub.add_parser("ui", parents=[common], help="open the results in a browser instead")
     r.add_argument("--port", type=int, default=7357)

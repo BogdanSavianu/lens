@@ -1,11 +1,9 @@
 {
  "source": {
-  "video": "fitness-app: .lens/motions/20261211-100451-cup-lean/video.mp4",
-  "from": 11.95,
-  "to": 12.85,
-  "motion": "cup-lean",
-  "truth": "fitness-app: .lens/motions/20261211-100451-cup-lean/truth.mp4",
-  "truth_offset": 0.03
+  "video": "fitness-app: .lens/motions/20261211-111150-cup-day/video.mp4",
+  "from": 12.3,
+  "to": 13.3,
+  "motion": "cup-day"
  },
  "scale": 1.5,
  "min_frame_rate": 20.0,
@@ -15,10 +13,20 @@
  "regions": {
   "cup": {
    "box": [
-    0,
-    0,
-    232.0,
-    329.33
+    90.0,
+    8.0,
+    233.0,
+    330.0
+   ],
+   "colours": [],
+   "within": 25.0
+  },
+  "cup-truth": {
+   "box": [
+    0.0,
+    0.0,
+    82.0,
+    110.0
    ],
    "colours": [],
    "within": 25.0
@@ -37,15 +45,14 @@
    "-cupTruth",
    "YES"
   ],
+  "region": "cup-truth",
+  "scale": 0.42,
   "classes": {
    "strawberry": "#FF0000",
    "matcha": "#00FF00",
    "glass": "#0000FF",
    "lid": "#FFFF00"
   },
-  "within": 40.0
- },
- "truth_phases": {
-  "shake": 0.0
+  "within": 100.0
  }
 }

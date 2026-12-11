@@ -94,30 +94,32 @@ def settles(rec, opts):
 
 @rule("motion.truth-holes", kind="motion", needs=("truth",), severity="error", summary="Nothing shows through the drink",
       why="A hole in a drawn liquid shows what's behind it: a thin blue line of glass along the strawberry's edge at a lean "
-          "(fitness-app, 2026-12-09: \"you can still see the cup behind\"). Judged on the app's truth render, where each "
-          "pixel says what it is: the background class (dry glass) completely enclosed by the liquids is a hole. Pixel "
-          "guesses from the real render flagged every run, good or bad (cup-review.py's glass check, 2026-12-11).",
+          "(fitness-app, 2026-12-09: \"you can still see the cup behind\"). Judged on the app's truth copy, drawn in the "
+          "same frame from the same state, where each pixel says what it is: the background class (dry glass) completely "
+          "enclosed by the liquids is a hole, its size given in the real drawing's points. Pixel guesses from the real "
+          "render flagged every run, good or bad (cup-review.py's glass check, 2026-12-11).",
       options={"region": None, "phases": [], "liquids": [], "background": "glass", "min_pt2": 2.0})
 def truth_holes(rec, opts):
     from scipy import ndimage
     truth, region = rec.truth, opts["region"]
+    where, k = truth.spec.truth["region"], truth.spec.truth["scale"]      # the copy, and its size against the drawing
     names = list(truth.spec.truth["classes"])
     if opts["background"] not in names:
         raise ValueError(f"background `{opts['background']}` isn't one of the truth classes ({', '.join(names)})")
     bg = names.index(opts["background"])
     liquids = [names.index(n) for n in (opts["liquids"] or [n for n in names if n != opts["background"]])]
-    px_per_pt2 = (truth.spec.scale / truth.step) ** 2
+    px_per_pt2 = (truth.spec.scale / truth.step * k) ** 2      # copy pixels per point of the real drawing, squared
     for phase in _phases(rec, opts):
         if phase not in truth.spec.phases:
             rec.measured.append({"rule": "motion.truth-holes", "phase": phase, "judged": False,
-                                 "why": "the truth render's run didn't mark this phase"})
+                                 "why": "the app didn't mark this phase"})
             continue
         t0, t1 = truth.span(phase)
         if t1 - t0 < 0.1:
             rec.measured.append({"rule": "motion.truth-holes", "phase": phase, "judged": False,
                                  "why": f"only {max(0.0, t1 - t0):.2f} s of it is recorded"})
             continue
-        ticks, kinds, _ = truth.classes(region, t0, t1)
+        ticks, kinds, _ = truth.classes(where, t0, t1)
         holed, worst, worst_at, liquid_px = [], 0.0, None, 0
         for t, k in zip(ticks, kinds):
             liquid = np.isin(k, liquids)
@@ -140,8 +142,8 @@ def truth_holes(rec, opts):
             continue
         rec.measured.append({"rule": "motion.truth-holes", "judged": True, **m})
         if holed:
-            yield Finding(message=f"glass shows through `{region}` in {phase}: holes in {len(holed)} of {len(ticks)} drawn frames "
-                                  f"of the truth render, worst {worst:.0f} pt² at {worst_at:.2f} s (truth timeline)",
+            yield Finding(message=f"glass shows through `{region}` in {phase}: holes in {len(holed)} of {len(ticks)} drawn frames, "
+                                  f"worst {worst:.0f} pt² at {worst_at:.2f} s",
                           box=rec.pt_box(region), elements=[region, phase], measured=m, span=(t0, t1),
-                          hint="the liquid's coverage has a gap where it should be whole; look at the truth render "
-                               "(truth.mp4) at that moment")
+                          hint="the liquid's coverage has a gap where it should be whole; look at that frame: the "
+                               "truth copy beside the drawing shows where")

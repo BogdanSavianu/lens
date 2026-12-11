@@ -10,40 +10,32 @@ from . import video as V
 from .spec import MotionSpec
 
 
-def make(video: Path, spec: MotionSpec, region: str, start: float, end: float, dest: Path,
-         truth: Path | None = None, truth_marks: dict | None = None) -> Path:
-    """`truth` (with its own marks) is cut too, at the same moment of the motion: the phase under way at `start`, as
-    far into it, in the truth render's own timeline."""
+def make(video: Path, spec: MotionSpec, region: str, start: float, end: float, dest: Path) -> Path:
+    """Cuts the region (and the truth copy's region, when the motion has one: it's drawn in the same frames) at half
+    size, keeping where each sits in the cut."""
     if region not in spec.regions:
         raise ConfigError(f"`{region}` isn't a region of {spec.name} ({', '.join(spec.regions)})")
     if end <= start:
         raise ConfigError("--to must come after --from")
-    w = spec.regions[region]
+    keep = [region] + ([spec.truth["region"]] if spec.truth and spec.truth["region"] != region else [])
+    boxes = {n: spec.regions[n].box for n in keep}
+    x0, y0 = min(b[0] for b in boxes.values()), min(b[1] for b in boxes.values())
+    x1, y1 = max(b[0] + b[2] for b in boxes.values()), max(b[1] + b[3] for b in boxes.values())
     step = max(1, round(spec.scale / 1.5))            # the resolution the rules measure at
-    x, y, bw, bh = (round(v * spec.scale) for v in w.box)
     dest.mkdir(parents=True, exist_ok=True)
-    V.cut(video, dest / "clip.mp4", V.Box(x, y, bw, bh), step, start, end)
-    info = V.info(dest / "clip.mp4")
+    V.cut(video, dest / "clip.mp4", V.Box(*(round(v * spec.scale) for v in (x0, y0, x1 - x0, y1 - y0))), step, start, end)
     scale = spec.scale / step
     phases = shift_phases(spec.phases, start, end)
     checks = {rid: {**o, "phases": [p for p in o.get("phases", []) if p in phases]}
               for rid, o in spec.checks.items() if o.get("region") == region}
     motion = {"source": {"video": str(video), "from": start, "to": end, "motion": spec.name},
               "scale": scale, "min_frame_rate": spec.min_frame_rate, "phases": phases,
-              "regions": {region: {"box": [0, 0, round(info["width"] / scale, 2), round(info["height"] / scale, 2)],
-                                   "colours": w.colours, "within": w.within}},
+              "regions": {n: {"box": [round(b[0] - x0, 2), round(b[1] - y0, 2), b[2], b[3]],
+                              "colours": spec.regions[n].colours, "within": spec.regions[n].within}
+                          for n, b in boxes.items()},
               "checks": checks}
-    if truth is not None:
-        if not spec.truth:
-            raise ConfigError(f"{spec.name} names no truth render (truth: in lens.yml)")
-        marks = truth_marks or spec.phases
-        under = [n for n, t in spec.phases.items() if t <= start and n in marks]
-        offset = marks[under[-1]] - spec.phases[under[-1]] if under else 0.0
-        V.cut(truth, dest / "truth.mp4", V.Box(x, y, bw, bh), step, start + offset, end + offset)
+    if spec.truth:
         motion["truth"] = spec.truth
-        motion["truth_phases"] = shift_phases(dict(sorted(marks.items(), key=lambda kv: kv[1])), start + offset, end + offset)
-        motion["source"]["truth"] = str(truth)
-        motion["source"]["truth_offset"] = round(offset, 3)
     (dest / "motion.json").write_text(json.dumps(motion, indent=1, ensure_ascii=False))
     if not (dest / "expect.json").exists():
         (dest / "expect.json").write_text(json.dumps(

@@ -40,7 +40,8 @@ class Recording:
         self.width, self.height, self.duration = meta["width"], meta["height"], meta["duration"]
         self.step = max(1, round(spec.scale / 1.5))
         self.measured: list[dict] = []        # what each rule measured, pass or fail (the report shows it)
-        self.truth: Recording | None = None   # the app's truth render of the same motion (spec.truth), if recorded
+        # the app's truth copy, drawn in the same frames (spec.truth's region), when the motion has one
+        self.truth: Recording | None = self if spec.truth else None
 
     # ---- where and when ----
     def box(self, region: str) -> V.Box:

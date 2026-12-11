@@ -16,8 +16,10 @@
           motion.edge-jitter: {region: drink, phases: [lean]}
           motion.settles: {region: drink, phases: [end]}
           motion.truth-holes: {region: drink}
-        truth:                                # the app's truth render: the same motion again, each pixel's kind drawn
-          args: [-cupTruth, "YES"]            # in a flat colour; checks of what was drawn where need it
+        truth:                                # the app's truth render: in the same frame as the real drawing, from the
+          args: [-cupTruth, "YES"]            # same state, each pixel's kind in a flat colour; checks of what was
+          region: cup-truth                   # drawn where need it. `region` holds the copy, drawn at `scale`
+          scale: 0.42
           classes: {strawberry: "#FF0000", matcha: "#00FF00", glass: "#0000FF", lid: "#FFFF00"}
 """
 from __future__ import annotations
@@ -56,7 +58,7 @@ class MotionSpec:
     screen: str | None = None
     note: str = ""
     phase_log: dict | None = None         # {file, pattern}: phases from the app's log instead of fixed times
-    truth: dict | None = None             # {args, classes: {name: "#RRGGBB"}, within}: the app's truth render
+    truth: dict | None = None             # {args, region, scale, classes: {name: "#RRGGBB"}, within}: the truth render
 
     def to_json(self) -> dict:
         return {"phases": self.phases, "scale": self.scale, "min_frame_rate": self.min_frame_rate, "truth": self.truth,
@@ -102,21 +104,28 @@ def parse(name: str, d: dict, where: str) -> MotionSpec:
                       scene=d.get("scene"), args=[str(a) for a in d.get("args") or []],
                       seconds=float(d.get("seconds", 10.0)), look=d.get("look"), screen=d.get("screen"),
                       note=str(d.get("note", "")), phase_log=_phase_log(d.get("phase_log"), f"{where}.phase_log"),
-                      truth=_truth(d.get("truth"), f"{where}.truth"))
+                      truth=_truth(d.get("truth"), f"{where}.truth", regions))
 
 
-def _truth(d, where: str) -> dict | None:
+def _truth(d, where: str, regions: dict) -> dict | None:
+    """The truth render is drawn by the app in the same frame as the real drawing, from the same state (a copy beside
+    it, in `region`, at `scale`): a second launch would show another state, and a chaotic motion (a shake) diverges
+    between launches (2026-12-11)."""
     if d is None:
         return None
     if not isinstance(d, dict) or not isinstance(d.get("classes"), dict) or len(d["classes"]) < 2:
-        raise ConfigError(f"{where}: {{args: [launch arguments that turn the truth render on], "
-                          "classes: {name: \"#RRGGBB\", …} (two or more)}")
+        raise ConfigError(f"{where}: {{args: [launch arguments that turn the truth copy on], region: <where it's drawn>, "
+                          "scale: <its size against the real drawing>, classes: {name: \"#RRGGBB\", …} (two or more)}")
+    if d.get("region") not in regions:
+        raise ConfigError(f"{where}.region: the region the app draws its truth copy in, in the same frame "
+                          f"(one of {', '.join(regions)})", hint="lens docs/motion.md, \"Truth renders\"")
     for name, c in d["classes"].items():
         try:
             hex_rgb(str(c))
         except ValueError as e:
             raise ConfigError(f"{where}.classes.{name}: {e}")
-    return {"args": [str(a) for a in d.get("args") or []], "classes": {str(k): str(v) for k, v in d["classes"].items()},
+    return {"args": [str(a) for a in d.get("args") or []], "region": str(d["region"]), "scale": float(d.get("scale", 1.0)),
+            "classes": {str(k): str(v) for k, v in d["classes"].items()},
             "within": float(d.get("within", 100.0))}     # RGB distance: flat colours sit 255 apart
 
 
