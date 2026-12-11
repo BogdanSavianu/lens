@@ -10,6 +10,8 @@ settings; `lens rules <id>` explains one.
 | `text.contrast` | error | Text stands out from what's right behind it (WCAG 2: 4.5:1; 3:1 from 18 pt) | On the pixels: OCR's tight box around the text splits into glyphs and background (Otsu on lightness); glyph colour from their core, background from a ring round them, so a halo or shadow counts. Also reports the 10th percentile against single ring pixels (text over a busy map) and APCA Lc |
 | `text.null` | error | No `null`, `nil`, `NaN`, `Optional(…)` on screen or in labels | OCR text and the tree, as whole words |
 | `text.truncated` | error | Text isn't cut short with "…" | OCR shows "Wednes…" where the element's label is "Wednesday" |
+| `motion.edge-jitter` | error | A held shape's edges hold still (motions only) | On a recording: how much a region's tracked colours grow or shrink from one 30th of a second to the next while held; flags a median step over 0.35 % ([motion.md](motion.md)) |
+| `motion.settles` | error | A motion comes to rest (motions only) | The region's median grey change a 30th of a second over the last second of a phase; flags over 0.08 |
 | `text.label-not-drawn` | error | A button's label is drawn on it | Controls shaped to hold text (20–64 pt tall, at least 1.8× as wide) with a label in the tree, where OCR reads nothing inside and under 2 % of the inside (between the rounded ends) differs from its median colour. An icon button draws its icon and passes |
 | `text.unexposed` | warn | Text a person sees is also in the accessibility tree | OCR text with no element there that reads it (fuzzy: OCR misreads handwriting). Skips the 9:41 Lens set |
 | `text.repeated-number` | warn, off | Each number shows once per screen | OCR numbers of 2+ digits appearing twice, apart |

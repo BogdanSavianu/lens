@@ -1,0 +1,45 @@
+"""Part of a recording as a motion fixture: the region cut out at half size, its phases moved to the clip's start,
+and an expect.json to fill in (which checks must flag it, stay quiet, or refuse it)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from ..errors import ConfigError
+from . import video as V
+from .spec import MotionSpec
+
+
+def make(video: Path, spec: MotionSpec, region: str, start: float, end: float, dest: Path) -> Path:
+    if region not in spec.regions:
+        raise ConfigError(f"`{region}` isn't a region of {spec.name} ({', '.join(spec.regions)})")
+    if end <= start:
+        raise ConfigError("--to must come after --from")
+    w = spec.regions[region]
+    step = max(1, round(spec.scale / 1.5))            # the resolution the rules measure at
+    x, y, bw, bh = (round(v * spec.scale) for v in w.box)
+    dest.mkdir(parents=True, exist_ok=True)
+    V.cut(video, dest / "clip.mp4", V.Box(x, y, bw, bh), step, start, end)
+    info = V.info(dest / "clip.mp4")
+    scale = spec.scale / step
+    phases = shift_phases(spec.phases, start, end)
+    checks = {rid: {**o, "phases": [p for p in o.get("phases", []) if p in phases]}
+              for rid, o in spec.checks.items() if o.get("region") == region}
+    motion = {"source": {"video": str(video), "from": start, "to": end, "motion": spec.name},
+              "scale": scale, "min_frame_rate": spec.min_frame_rate, "phases": phases,
+              "regions": {region: {"box": [0, 0, round(info["width"] / scale, 2), round(info["height"] / scale, 2)],
+                                   "colours": w.colours, "within": w.within}},
+              "checks": checks}
+    (dest / "motion.json").write_text(json.dumps(motion, indent=1, ensure_ascii=False))
+    if not (dest / "expect.json").exists():
+        (dest / "expect.json").write_text(json.dumps(
+            {"why": "", "flags": {}, "quiet": sorted(checks), "cannot_judge": False}, indent=1))
+    return dest
+
+
+def shift_phases(phases: dict[str, float], start: float, end: float) -> dict[str, float]:
+    """The phases as a clip of [start, end) sees them: the one under way at its start begins at 0, earlier ones are
+    dropped, later ones move with it, and those after its end are gone."""
+    before = [n for n, t in phases.items() if t <= start]
+    return {n: round(max(0.0, t - start), 3) for n, t in phases.items()
+            if t < end and (t > start or (before and n == before[-1]))}

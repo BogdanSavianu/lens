@@ -9,6 +9,10 @@ trusted only once it has caught the flaw it exists for and passed the frame it m
 `flags` maps a rule to strings that must each appear in one of its findings (message or elements); an empty list
 means "at least one finding". `quiet` lists rules that must find nothing. `not_flags` maps a rule to strings none of
 its findings may mention (the rule may find other things: a good fixture for one flaw on a busy screen).
+
+A motion fixture is a clip instead (`lens clip`): clip.mp4, motion.json (its phases, region and checks) and
+expect.json, which may also say `"cannot_judge": true` (a run Lens must refuse, like one drawn on a loaded Mac) or
+false (one it must judge).
 """
 from __future__ import annotations
 
@@ -23,6 +27,9 @@ def prove(folders: list[Path]) -> dict:
     results = []
     for folder in folders:
         expect = json.loads((folder / "expect.json").read_text())
+        if (folder / "motion.json").exists():
+            results.append(_prove_motion(folder, expect))
+            continue
         scene = SceneModel.load(folder)
         wanted = set(expect.get("flags", {})) | set(expect.get("quiet", [])) | set(expect.get("not_flags", {}))
         on = {rid: {"enabled": True} for rid in wanted}   # proofs run the rule even if it's off by default
@@ -55,6 +62,49 @@ def prove(folders: list[Path]) -> dict:
     return {"ok": all(r["ok"] for r in results), "fixtures": results,
             "rules": {"tested": sorted(rules_tested), "proven_to_catch": sorted(caught),
                       "without_a_bad_fixture": sorted(set(R.RULES) - caught), "untested": untested}}
+
+
+def _expect_findings(expect: dict, findings: list) -> list[dict]:
+    checks = []
+    for rid, needles in expect.get("flags", {}).items():
+        mine = [f for f in findings if f.rule == rid]
+        text = [norm_text(f.message + " " + " ".join(f.elements)) for f in mine]
+        missing = [n for n in needles if not any(norm_text(n) in t for t in text)]
+        checks.append({"rule": rid, "expect": "flag", "ok": bool(mine) and not missing, "found": len(mine),
+                       "missing": missing, "messages": [f.message for f in mine][:6]})
+    for rid in expect.get("quiet", []):
+        mine = [f for f in findings if f.rule == rid]
+        checks.append({"rule": rid, "expect": "quiet", "ok": not mine, "found": len(mine),
+                       "messages": [f.message for f in mine][:6]})
+    return checks
+
+
+def _prove_motion(folder: Path, expect: dict) -> dict:
+    from .errors import CannotJudge
+    from .motion.recording import Recording
+    from .motion.spec import parse
+    spec = parse(folder.name, json.loads((folder / "motion.json").read_text()), f"{folder.name}/motion.json")
+    wanted = set(expect.get("flags", {})) | set(expect.get("quiet", []))
+    spec.checks = {rid: o for rid, o in spec.checks.items() if rid in wanted}
+    rec = Recording(folder / "clip.mp4", spec)
+    checks = []
+    try:
+        pacing = rec.check_pacing()
+        refused = None
+    except CannotJudge as e:
+        pacing, refused = None, e.message
+    if "cannot_judge" in expect:
+        ok = bool(refused) == bool(expect["cannot_judge"])
+        checks.append({"rule": "motion pacing", "expect": "refuse" if expect["cannot_judge"] else "judge", "ok": ok,
+                       "messages": [refused or f"judged: {pacing}"]})
+    if not refused:
+        findings, crashed = R.run_motion_rules(rec, spec.checks, {rid: {"enabled": True} for rid in wanted})
+        checks += _expect_findings(expect, findings)
+        checks += [{"rule": c["rule"], "expect": "no crash", "ok": False, "messages": [c["error"]]} for c in crashed]
+    elif wanted:
+        checks += [{"rule": rid, "expect": "judged", "ok": False, "messages": [f"refused: {refused}"]} for rid in wanted]
+    return {"fixture": folder.name, "why": expect.get("why", ""), "ok": all(c["ok"] for c in checks),
+            "checks": checks, "measured": rec.measured}
 
 
 def fixture_folders(paths: list[Path]) -> list[Path]:

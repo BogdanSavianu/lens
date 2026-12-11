@@ -1,0 +1,4 @@
+{
+ "why": "the same lean recorded on a loaded Mac, 2026-12-10 14:11 (i78): the app drew about 10 new frames a second while the drink moved fast (50–60 on an idle Mac), and a frozen frame can't jitter, so the run must be refused, not passed.",
+ "cannot_judge": true
+}

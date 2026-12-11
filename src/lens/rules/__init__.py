@@ -35,11 +35,13 @@ class Finding:
     hint: str | None = None
     rule: str = ""
     severity: str = ""
+    span: tuple[float, float] | None = None                    # motion findings: seconds into the recording
 
     def to_json(self) -> dict:
         return {"rule": self.rule, "severity": self.severity, "message": self.message,
                 "box": [round(v, 1) for v in self.box] if self.box else None, "elements": self.elements,
-                "measured": self.measured, "hint": self.hint}
+                "measured": self.measured, "hint": self.hint,
+                **({"span": [round(v, 2) for v in self.span]} if self.span else {})}
 
 
 @dataclass
@@ -52,9 +54,10 @@ class Rule:
     default_on: bool = True
     options: dict = field(default_factory=dict)
     source: str = "built-in"
+    kind: str = "screen"          # screen: judges one capture; motion: judges a recording (lens.yml motions)
 
     def to_json(self) -> dict:
-        return {"id": self.id, "severity": self.severity, "summary": self.summary, "why": self.why,
+        return {"id": self.id, "kind": self.kind, "severity": self.severity, "summary": self.summary, "why": self.why,
                 "default_on": self.default_on, "options": self.options, "source": self.source}
 
 
@@ -63,21 +66,24 @@ _loading_source = "built-in"
 
 
 def rule(id: str, *, severity: str = "error", summary: str, why: str, default_on: bool = True,
-         options: dict | None = None):
-    """Registers a rule. `options` are its tunable numbers, overridable in lens.yml."""
+         options: dict | None = None, kind: str = "screen"):
+    """Registers a rule. `options` are its tunable numbers, overridable in lens.yml. A motion rule (`kind="motion"`)
+    takes a `lens.motion.recording.Recording` instead of a scene and runs only where a motion lists it."""
     if severity not in SEVERITY_ORDER:
         raise ValueError(f"rule {id}: severity must be error, warn or info")
+    if kind not in ("screen", "motion"):
+        raise ValueError(f"rule {id}: kind must be screen or motion")
 
     def deco(fn: Callable[..., Iterable[Finding]]):
         if id in RULES and RULES[id].source != _loading_source:
             raise ConfigError(f"rule `{id}` is defined twice ({RULES[id].source} and {_loading_source})")
-        RULES[id] = Rule(id, severity, summary, why, fn, default_on, dict(options or {}), _loading_source)
+        RULES[id] = Rule(id, severity, summary, why, fn, default_on, dict(options or {}), _loading_source, kind)
         return fn
     return deco
 
 
 def load_builtins() -> None:
-    from . import layout, text, touch  # noqa: F401  (registering is the import's effect)
+    from . import layout, motion, text, touch  # noqa: F401  (registering is the import's effect)
 
 
 def load_project(paths: list[Path]) -> None:
@@ -116,7 +122,7 @@ def run_rules(scene, config_rules: dict, scene_rules: dict, only: set[str] | Non
     """Every enabled rule on one scene. Returns the findings and any rule that crashed (reported, never hidden)."""
     findings, crashed = [], []
     for rid in sorted(RULES):
-        if only and rid not in only:
+        if (only and rid not in only) or RULES[rid].kind != "screen":
             continue
         enabled, severity, opts = settings(rid, config_rules, scene_rules)
         if not enabled:
@@ -128,4 +134,25 @@ def run_rules(scene, config_rules: dict, scene_rules: dict, only: set[str] | Non
         except Exception as e:  # a broken rule must show, not pass silently
             crashed.append({"rule": rid, "error": f"{type(e).__name__}: {e}"})
     findings.sort(key=lambda f: (SEVERITY_ORDER[f.severity], f.rule, f.box[1] if f.box else 0))
+    return findings, crashed
+
+
+def run_motion_rules(recording, checks: dict[str, dict], config_rules: dict | None = None) -> tuple[list[Finding], list[dict]]:
+    """The motion rules a motion lists (`checks`: rule id → its options there) on one recording."""
+    findings, crashed = [], []
+    for rid, opts_here in checks.items():
+        if rid not in RULES or RULES[rid].kind != "motion":
+            raise ConfigError(f"`{rid}` isn't a motion rule (lens rules lists them)")
+        enabled, severity, opts = settings(rid, config_rules or {}, {rid: opts_here})
+        if not enabled:
+            continue
+        try:
+            for f in RULES[rid].fn(recording, opts) or []:
+                f.rule, f.severity = rid, severity
+                findings.append(f)
+        except ConfigError:
+            raise
+        except Exception as e:  # a broken rule must show, not pass silently
+            crashed.append({"rule": rid, "error": f"{type(e).__name__}: {e}"})
+    findings.sort(key=lambda f: (SEVERITY_ORDER[f.severity], f.rule, f.span[0] if f.span else 0))
     return findings, crashed

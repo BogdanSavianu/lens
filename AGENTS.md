@@ -59,6 +59,20 @@ new run didn't capture is `not_checked_again`, never fixed: re-run its scene. Co
 (`lens judge <old run>` first if a rule changed since). The code hits are a search, not
 a certainty: a shared view (a headline) may need its colour changed where the screen passes it in.
 
+## Motion
+
+For something that moves (a drink, a loop), `lens.yml` lists it under `motions:` ([docs/motion.md](docs/motion.md)).
+
+```sh
+lens run --motion cup-lean --json     # warm up, record, judge: verdict pass | fail | cannot-judge
+lens judge-video <video> -m cup-lean --marks marks.json   # a recording already made, with its own phase times
+```
+
+Each finding has `span` (seconds into the recording) besides `box`; `measured` in the result lists every check's
+numbers, passed or not. `cannot-judge` (exit 2) is never a pass: read `reason`. A loaded Mac or a Debug build draws
+too few frames, a motion that didn't play moves nothing, and an app that never logged its phases leaves nothing to
+judge. Record a Release build on an idle Mac, and say a motion works only after a run that judged it.
+
 ## Rules of thumb
 
 - **A finding is evidence, not a verdict.** Read `measured` and look at the box. A contrast finding on a brand

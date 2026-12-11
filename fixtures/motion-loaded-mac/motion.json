@@ -1,0 +1,44 @@
+{
+ "source": {
+  "video": "fitness-app: shots/cup-review/i78/checks.mp4",
+  "from": 7.75,
+  "to": 11.74,
+  "motion": "cup-lean"
+ },
+ "scale": 1.5,
+ "min_frame_rate": 30.0,
+ "phases": {
+  "lean 25° right": 0.0,
+  "lean 45° left": 0.003
+ },
+ "regions": {
+  "drink": {
+   "box": [
+    0,
+    0,
+    220.0,
+    146.67
+   ],
+   "colours": [
+    "#CB6560",
+    "#9F394C",
+    "#A3BD6A",
+    "#829E5D"
+   ],
+   "within": 25.0
+  }
+ },
+ "checks": {
+  "motion.edge-jitter": {
+   "region": "drink",
+   "phases": [
+    "lean 25° right",
+    "lean 45° left"
+   ]
+  },
+  "motion.settles": {
+   "region": "drink",
+   "phases": []
+  }
+ }
+}

@@ -178,11 +178,49 @@ def cmd_rules(args, out: Out) -> int:
     return PASS
 
 
+def _run_motions(cfg: C.Config, args, out: Out) -> int:
+    """Records each motion named with --motion (globs allowed) and judges it."""
+    import fnmatch
+    from .errors import CANNOT_JUDGE
+    from .motion import record as M
+    from .motion.judge import judge
+    names = [n for n in cfg.motions if any(fnmatch.fnmatch(n, pat) for pat in args.motion)]
+    if not names:
+        raise ConfigError(f"no motion matches {', '.join(args.motion)}"
+                          + (f" (known: {', '.join(cfg.motions)})" if cfg.motions else " (lens.yml has no motions:)"))
+    if args.build:
+        if not cfg.app.build:
+            raise ConfigError("--build needs app.build in lens.yml")
+        from .device.simulator import run_hook
+        out.log(f"building: {cfg.app.build}")
+        run_hook(cfg.app.build, cfg.root, timeout=1800)
+    results = []
+    for i, name in enumerate(names):
+        spec = cfg.motions[name]
+        d = M.folder(cfg, name)
+        video = M.record(cfg, spec, d, out.log, install=(args.install or args.build) and i == 0)
+        if (d / "marks.json").exists():
+            from .motion.spec import with_phases
+            spec = with_phases(spec, json.loads((d / "marks.json").read_text()))
+        out.log(f"judging {name}")
+        r = judge(video, spec, cfg.rules, args.fail_on or cfg.fail_on)
+        (d / "result.json").write_text(json.dumps(r, indent=1, ensure_ascii=False))
+        results.append({**r, "path": str(d)})
+    verdicts = {r["verdict"] for r in results}
+    verdict = "fail" if "fail" in verdicts else "cannot-judge" if "cannot-judge" in verdicts else "pass"
+    code = {"pass": PASS, "fail": 1, "cannot-judge": CANNOT_JUDGE}[verdict]
+    out.data({"verdict": verdict, "exit_code": code, "motions": results},
+             [l for r in results for l in _motion_lines(r) + [f"  {r['path']}"]])
+    return code
+
+
 def cmd_run(args, out: Out) -> int:
     from .capture import capture, plan
     from .judge import judge_folder
     from .report import run as RR
     cfg = _load(args)
+    if args.motion:
+        return _run_motions(cfg, args, out)
     scenes = args.scene
     if args.changed is not None:
         files = _changed_files(cfg.root, args.changed or "HEAD")
@@ -321,6 +359,65 @@ def cmd_fixture(args, out: Out) -> int:
     if not (dest / "expect.json").exists():
         (dest / "expect.json").write_text(json.dumps({"why": "", "flags": {}, "quiet": []}, indent=1))
     out.data({"written": str(dest)}, f"copied to {dest}; write what it must flag in expect.json")
+    return PASS
+
+
+def _motion(cfg: C.Config, name: str, marks: str | None):
+    """A motion from lens.yml, its phases replaced by a marks file ({phase: seconds}) when one is given."""
+    if name not in cfg.motions:
+        raise ConfigError(f"no motion `{name}` in lens.yml" + (f" (known: {', '.join(cfg.motions)})" if cfg.motions else ""),
+                          hint="add it under motions: (docs/motion.md)")
+    spec = cfg.motions[name]
+    if marks:
+        m = json.loads(Path(marks).read_text())
+        m = m.get("bare", m) if isinstance(m, dict) else m      # fitness-app's cup-review keeps {"bare": {...}}
+        missing = [p for o in spec.checks.values() for p in o.get("phases", []) if p not in m]
+        if missing:
+            raise ConfigError(f"{marks} has no phase {', '.join(sorted(set(missing)))}")
+        from .motion.spec import with_phases
+        spec = with_phases(spec, m)
+    return spec
+
+
+def _motion_lines(r: dict) -> list[str]:
+    head = {"pass": "✓", "fail": "✗", "cannot-judge": "?"}[r["verdict"]]
+    lines = [f"{head} {r['motion']}: {r['verdict']} ({Path(r['video']).name}, {r['duration']} s)"]
+    if r["verdict"] == "cannot-judge":
+        return lines + [f"  {r['reason']}", f"  {r['hint']}" if r.get("hint") else ""]
+    lines += [f"  pacing: " + ", ".join((f"{n} {v['new_frames_per_s']:.0f} new frames a second over {v['fast_s']} s of fast motion"
+                                          if v["new_frames_per_s"] is not None else f"{n} not judged ({v['fast_s']} s of fast motion)")
+                                         for n, v in r["pacing"].items())]
+    for m in r["measured"]:
+        rest = {k: v for k, v in m.items() if k not in ("rule", "phase", "judged")}
+        lines.append(f"  {m['rule']} · {m.get('phase', '')}: " + ("" if m["judged"] else "not judged, ")
+                     + ", ".join(f"{k} {v}" for k, v in rest.items()))
+    for f in r["findings"]:
+        lines.append(f"  [{f['severity']}] {f['rule']}: {f['message']}")
+    for c in r.get("crashed", []):
+        lines.append(f"  [crash] {c['rule']}: {c['error']}")
+    return lines
+
+
+def cmd_judge_video(args, out: Out) -> int:
+    """Judges a recording that's already made against one of lens.yml's motions."""
+    from .errors import CANNOT_JUDGE
+    from .motion.judge import judge
+    cfg = _load(args)
+    spec = _motion(cfg, args.motion, args.marks)
+    r = judge(Path(args.video), spec, cfg.rules, cfg.fail_on)
+    out.data(r, _motion_lines(r))
+    return {"pass": PASS, "fail": 1, "cannot-judge": CANNOT_JUDGE}[r["verdict"]]
+
+
+def cmd_clip(args, out: Out) -> int:
+    """Cuts part of a recording into a motion fixture."""
+    from .motion.clip import make
+    cfg = _load(args)
+    spec = _motion(cfg, args.motion, args.marks)
+    region = args.region or next(iter(spec.regions))
+    dest = Path(args.dest) if args.dest else cfg.root / "lens" / "fixtures" / args.name
+    make(Path(args.video), spec, region, args.start, args.end, dest)
+    out.data({"written": str(dest)}, f"cut to {dest}; say in expect.json what it must flag, pass or refuse")
     return PASS
 
 
@@ -514,6 +611,8 @@ def parser() -> argparse.ArgumentParser:
                    help="only scenes whose files changed against REF (default HEAD, uncommitted work included)")
     r.add_argument("--install", action="store_true", help="install app.path before capturing")
     r.add_argument("--build", action="store_true", help="run app.build, then install")
+    r.add_argument("--motion", "-m", action="append",
+                   help="record and judge this motion instead of capturing scenes (repeatable; globs: 'cup-*')")
     r = sub.add_parser("judge", parents=[common, view], help="re-judge a run's captures without the simulator")
     r.add_argument("run", nargs="?", help="a run's stamp or folder (default latest)")
     r.add_argument("--rule", "-r", action="append")
@@ -552,6 +651,19 @@ def parser() -> argparse.ArgumentParser:
     r = sub.add_parser("compare", parents=[common], help="what changed since an earlier run: fixed, new, still there")
     r.add_argument("run", nargs="?", help="the newer run (default: the latest)")
     r.add_argument("--since", help="the earlier run (default: the last one that captured any of the same screens)")
+    r = sub.add_parser("judge-video", parents=[common], help="judge a recording against one of lens.yml's motions")
+    r.add_argument("video", help="the recording (simctl io recordVideo, .mp4 or .mov)")
+    r.add_argument("--motion", "-m", required=True, help="the motion in lens.yml whose regions and checks to use")
+    r.add_argument("--marks", help="a JSON file of phase → seconds into the recording, instead of the motion's phases")
+    r = sub.add_parser("clip", parents=[common], help="cut part of a recording into a motion fixture")
+    r.add_argument("video")
+    r.add_argument("name", help="the fixture's name")
+    r.add_argument("--motion", "-m", required=True)
+    r.add_argument("--region", help="the region to keep (default: the motion's first)")
+    r.add_argument("--from", dest="start", type=float, required=True, help="seconds into the recording")
+    r.add_argument("--to", dest="end", type=float, required=True)
+    r.add_argument("--marks", help="phase → seconds, as for judge-video")
+    r.add_argument("--dest", help="where to put it (default lens/fixtures/<name>)")
     sub.add_parser("app", parents=[common], help="open the Lens Mac app on this project")
     r = sub.add_parser("ui", parents=[common], help="open the results in a browser instead")
     r.add_argument("--port", type=int, default=7357)
@@ -563,7 +675,8 @@ def parser() -> argparse.ArgumentParser:
 
 COMMANDS = {"init": cmd_init, "doctor": cmd_doctor, "setup": cmd_setup, "scenes": cmd_scenes, "rules": cmd_rules, "run": cmd_run,
             "judge": cmd_judge, "report": cmd_report, "runs": cmd_runs, "prove": cmd_prove, "fixture": cmd_fixture,
-            "ui": cmd_ui, "app": cmd_app, "tasks": cmd_tasks, "compare": cmd_compare, "schema": cmd_schema, "discover": cmd_discover, "device": cmd_device}
+            "ui": cmd_ui, "app": cmd_app, "tasks": cmd_tasks, "compare": cmd_compare, "schema": cmd_schema,
+            "judge-video": cmd_judge_video, "clip": cmd_clip, "discover": cmd_discover, "device": cmd_device}
 
 
 def main(argv: list[str] | None = None) -> int:

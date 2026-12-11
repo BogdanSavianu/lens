@@ -1,0 +1,10 @@
+{
+ "why": "fitness-app's cup at 52 kcal, 2026-12-10 10:56 (cup-review b52b), held at 45°: the drink's edge drawn from the last simulation cell holding it jumped a cell at a time (Bogdan: \"very very jittery even though I try to hold my phone still\"). fitness-app's own proven check (cup_jitter.py) calls it jittery too.",
+ "flags": {
+  "motion.edge-jitter": [
+   "drink",
+   "lean 45° left"
+  ]
+ },
+ "cannot_judge": false
+}

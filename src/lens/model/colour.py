@@ -92,3 +92,21 @@ def glyph_contrast(crop: np.ndarray) -> dict | None:
     return {"ratio": round(ratio, 2), "p10": round(float(np.percentile(per_px, 10)), 2),
             "text": text_rgb.round().tolist(), "background": bg_rgb.round().tolist(),
             "glyph_share": round(share, 3), "apca": round(apca(text_rgb, bg_rgb), 1)}
+
+
+_XYZ = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
+_WHITE = np.array([0.9505, 1.0, 1.089])
+
+
+def lab(rgb: np.ndarray) -> np.ndarray:
+    """CIELAB (D65) of sRGB pixels (…, 3) in 0–255; distances between them are ΔE 1976."""
+    xyz = linear(rgb) @ _XYZ.T / _WHITE
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def hex_rgb(h: str) -> np.ndarray:
+    h = h.lstrip("#")
+    if len(h) != 6:
+        raise ValueError(f"`{h}` isn't a #RRGGBB colour")
+    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float64)

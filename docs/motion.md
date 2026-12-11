@@ -1,95 +1,101 @@
-# Motion (slice 2, the plan)
+# Motion
 
-Status: **proposed, not built.** This is the outline for approval; it becomes the motion docs as the slice lands.
+Slice 1 judges still screens. Motion judges what moves (a drink sloshing, a loop, a transition) from a recording of
+the simulator. Steps 1–3 of the plan below are built: recording, frame decoding, pacing and the refusal, and the
+first two checks, each proven on fitness-app's kept cup recordings. Filmstrips, goldens, state traces and the app's
+Motion view come next.
 
-Slice 1 judges still screens. Slice 2 judges what moves: a transition, a loop, the cup's drink. The model is Android's
-FlickerLib and motion test library (state traces and filmstrips with goldens), plus pixel metrics for apps that log
-nothing. It starts from what fitness-app already does by hand: `scripts/tools/cup-review.py` (record a scripted run,
-check cuts, glass through the drink, blobs, flicker while held, asleep at the end, each check proven on the frame it
-was built for).
+## Writing a motion
 
-## What a person writes
+In `lens.yml`:
 
 ```yaml
 motions:
   cup-lean:
-    scene: today                       # opens like a scene (args, ready)
-    args: [-cupScript, "YES"]          # the app scripts the motion itself (the simulator has no motion sensor)
-    seconds: 12
-    regions:                           # boxes in points on the screen; metrics are per region
-      cup: [120, 160, 230, 330]
-    expect:
-      settles: {region: cup, within_s: 4}      # change per frame falls under a floor and stays there
-      no_flicker: {region: cup, while: held}   # flow-compensated: motion is allowed, flashing isn't
-      no_snaps: {region: cup}                  # no one-frame jumps
-  open-workout:
-    scene: today
-    steps: [{tap: today.tile.workout}]         # AXe drives it
-    seconds: 2
-    expect:
-      pacing: {dropped_frames_max: 2}
+    scene: today                            # opens like this scene: its args, env, url, steps
+    args: [-cupScript, "YES", -cupIce, "NO"]   # more launch arguments: the app scripts the motion itself
+    seconds: 27                             # how long to record
+    phase_log:                              # when the app logs its phases: lines in its log, timed by their clock
+      file: Documents/log/app.log           #   (in the app's data container)
+      pattern: "cup script: (?P<phase>.+?) at"
+    phases: {rest: 2.7, lean 25° right: 4.7, lean 45° left: 7.7, upright: 11.7, shake: 13.7, end: 26.7}
+    regions:                                # in points; what each check watches
+      drink: {box: [126.7, 333.3, 220, 146.7], colours: ["#CB6560", "#9F394C", "#A3BD6A", "#829E5D"], within: 25}
+    checks:
+      motion.edge-jitter: {region: drink, phases: [lean 25° right, lean 45° left]}
+      motion.settles: {region: drink, phases: [end]}
 ```
 
-## What Lens does
+- **Phases** are seconds into the recording, and each runs to the next. Lens starts the recorder, then launches the
+  app, so fixed times line up with the app's timeline give or take the launch (about half a second).
+- **`phase_log`** is better wherever the app can log its phases. Its times come from the app itself, so a stalled
+  launch can't shift them.
+- **`colours`** are what a region tracks: any of them, within ΔE `within` (CIELAB). Pick them from the art; the cup's are
+  the print's strawberry and matcha.
+- Other keys:
+  - `look` and `screen` (defaults: the first look and the default screen);
+  - `scale`: pixels per point, 3 on today's iPhones;
+  - `min_frame_rate`: below it a run is refused (default 30).
 
-1. **Record.** `simctl io recordVideo` while the script or steps run, then decode the frames with AVFoundation through a
-   small Swift helper compiled once (as the OCR tool is). No ffmpeg, so no new install. Frames are read in memory; only
-   a filmstrip and the flagged frames are written (a 12 s run keeps a few MB, not hundreds).
-2. **Refuse a run it can't judge.** Count repeated frames. A Mac under load (just after a simulator boot) drew one
-   frame in four, and no jitter check means anything then (fitness-app, 2026-12-10). Such a run is `cannot-judge`
-   with the reason, never a pass.
-3. **Pixel metrics per region, per frame:**
-   - change;
-   - stillness;
-   - pacing (repeated and missing frames);
-   - **flow-compensated flicker** (change left after aligning each frame to the last by block matching, so a slosh
-     isn't flicker but a blink is);
-   - snaps (one-frame jumps);
-   - settle time;
-   - loop period;
-   - flashes (three a second is the WCAG limit).
-4. **State traces** (optional, from apps that write them): `-lensTrace <area>` makes the app write one JSON line per
-   frame (the drink's levels and lean, an animation's progress). Assertions on them are FlickerLib's kind: a value
-   within a range during a time span, monotonic, settled by time t. Pixels can't tell a cube's depth; a trace can.
-5. **Filmstrips and goldens.** Frames at fixed times in one strip, and the metrics as a time series. `lens accept`
-   stores them as the baseline; later runs are compared with a tolerance, and the difference is drawn.
-6. **Report.** Findings like slice 1's: a rule, the frame range, the region boxed on the frames, the numbers. `lens
-   tasks` and `lens compare` work on them unchanged.
-7. **The app gets a Motion view:** the filmstrip, a scrubber over the recording, the metrics charted over time with
-   the flagged frames marked, and the baseline beside it.
+## Running
 
-## Proof, as for every rule
+| Command | What it does |
+|---|---|
+| `lens run --motion cup-lean` | Warm up (one launch), record, judge. Writes `.lens/motions/<stamp>-<name>/`: `video.mp4`, `marks.json`, `result.json`. Globs work: `--motion 'cup-*'` |
+| `lens judge-video <file> -m cup-lean [--marks marks.json]` | Judge a recording that's already made. `--marks` replaces the phases (`{phase: seconds}`; cup-review's `{"bare": {...}}` works too) |
+| `lens clip <file> <name> -m cup-lean --from 8.2 --to 12.2` | Cut part of a recording into a motion fixture (the region at half size, its phases moved to the clip) |
+| `lens prove` | Proves motion fixtures with the rest |
 
-Each motion check needs a recording it must flag and one it must pass:
-- flicker: the 52 kcal strawberry that "fades away and keeps flickering" (2026-12-10), against the fixed one;
-- jitter: the 78 kcal surface that jumped a cell at a time, against the plane surface;
-- pacing: the loaded-Mac run that drew one frame in four.
+The exit codes are slice 1's: 0 pass, 1 findings, 2 couldn't judge.
 
-These come from fitness-app's kept cup-review runs (`shots/cup-review/*/run.mp4` and `checks.mp4`, 1.4 GB), so no new
-recordings are needed to prove them. `lens judge-video <file>` judges a recording that's already made, which is also
-how they become fixtures.
+## Runs Lens refuses (exit 2), never passes
 
-The design's acceptance test for the slice: it flags the column-built cup and passes the plane. Both are kept
-recordings (`b52b`, and the later `h`/`i` runs), so the test needs no rebuild of an old commit.
+- **Drawn too slowly.** Lens counts new frames a second wherever a region moves fast. Healthy runs draw 50–60. A loaded
+  Mac drew 10 (fitness-app's `i78`, 2026-12-10), and so did a Debug build whose cup solver ran at 37 % of real time
+  (2026-12-11). A frozen frame can't jitter, so such a run proves nothing.
+- **Nothing moved** from the first phase on: the motion didn't play.
+- **No check could judge anything.** For example, the app never marked the phases: a first launch on a just-booted
+  simulator stalled fitness-app for 30 s, and its script ran every phase at once before it drew (2026-12-11).
+- Before recording, Lens launches the app once, then waits up to a minute for the Mac's load to fall under half its
+  cores.
 
-## The cup's checks move in
+## The checks
 
-`cup-review.py`'s checks (cuts, glass through the drink, blobs, asleep) are specific to the cup. They become
-fitness-app's own rules in `lens/rules/cup.py` (`rule_paths:` in lens.yml), built on the motion API. The script then
-shrinks to `lens run --motion cup-*`.
+| Rule | Measures | Calibrated on |
+|---|---|---|
+| `motion.edge-jitter` | How much the region's tracked colour grows or shrinks from one 30th of a second to the next while held (median step, after `skip_s` for the pose to arrive). Flags over 0.35 % | Column-built edges (`b52`, `b52b`): 0.50–1.40 %. Plane-built (`h52`, `h78`, `h225`, `h400`, `f-berry`, `g-berry`): 0.04–0.21 %. Agrees with fitness-app's `cup_jitter.py` on all eight |
+| `motion.settles` | The region's median grey change a tick over the last `window_s` of each phase listed. Flags over 0.08 | A resting drink: 0.03 or less. One still sloshing: 0.14 or more |
 
-## Order
+Measures run at about 1.5 pixels a point. Anything comparing one moment with the next samples the recording at a fixed
+30 a second. simctl writes a frame whenever the screen changes, often repeating the last one, so raw frame-to-frame
+steps depend on how busy the Mac was.
 
-1. Recording, frame decoding, pacing, and the refusal (`lens run --motion`).
-2. Change, stillness, settle, snaps, flashes, and flow-compensated flicker, each proven on a kept recording.
-3. Filmstrips, goldens, and `lens accept`.
-4. State traces and their assertions.
-5. The cup's checks as fitness-app rules, and the acceptance test.
-6. The Motion view in the app.
+**What didn't work, kept so nobody tries it again:** generic pixel measures can't tell legitimate ripples on a big
+drink from a jumping edge. I tried mean change, strong-change pixels, one-frame blinks, and excursions that return
+within k frames. On every one of them `h400` and `g-berry` (still) scored as high as `b52b` (jittering). Tracking the
+thing's own colour is what separates them, which is what fitness-app's proven check did.
 
-## Open questions
+## Proofs
 
-- **The cup's trace means touching the cup's code.** Another session has uncommitted work in `CupSim`, `CupMotion`
-  and `CupShaders` right now. Steps 1–3 need nothing from the app; step 4 waits until that work is in.
-- **Disk.** Steps 1–3 and 5 run on kept recordings and need little space. New recordings need a build, and the disk
-  guard refuses builds under 6 GB; about 6 GB is free now.
+| Fixture | Source | Must |
+|---|---|---|
+| `motion-drink-edge-from-columns` | `b52b`, held at 45° | flag `motion.edge-jitter` |
+| `motion-drink-edge-plane` | `h78`, the same phase | stay quiet, and be judged |
+| `motion-loaded-mac` | `i78`, the same phase | be refused |
+| `motion-drink-still-sloshing` | `h78`, 1.4 s into the shake | flag `motion.settles` |
+| `motion-drink-at-rest` | `h78`, the end | stay quiet |
+
+Breaking each measure fails exactly its own fixture (checked 2026-12-11). The sloshing drink is a real moving drink,
+not a bug: no kept recording shows a drink that never sleeps.
+
+## Not built yet
+
+1. **Flashes** (WCAG's three a second) and **one-frame snaps.** No kept recording shows either; each needs one that
+   does before its rule can be proven.
+2. **Filmstrips, goldens and `lens accept`.**
+3. **State traces** (`-lensTrace <area>`: the app writes its own numbers per frame). This touches the cup's code, where
+   another session has uncommitted work.
+4. **The cup's own checks from `cup-review.py`** (cuts, glass through the drink, blobs, the lid) as fitness-app rules
+   in `lens/rules/`.
+5. **The Motion view in the Mac app,** and motions in the run report (so that `lens tasks` and `lens compare` see them).
+6. **Recording on a folded or rotated screen** (Device Hub).

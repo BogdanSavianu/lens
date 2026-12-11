@@ -12,6 +12,7 @@ FINDING = {
         "elements": {"type": "array", "items": {"type": "string"}},
         "measured": {"type": "object", "description": "the numbers behind the verdict"},
         "hint": {"type": ["string", "null"]},
+        "span": {"type": "array", "items": {"type": "number"}, "description": "motion findings: [from, to] in seconds into the recording"},
     },
 }
 
@@ -73,6 +74,17 @@ CONFIG = {
             "why": {"type": "string"}}}},
         "fail_on": {"enum": ["error", "warn", "info"]},
         "out": {"type": "string"},
+        "motions": {"type": "object", "additionalProperties": {"type": "object", "required": ["regions", "checks"], "properties": {
+            "scene": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}},
+            "seconds": {"type": "number"}, "look": {"type": "string"}, "screen": {"type": "string"},
+            "phases": {"type": "object", "additionalProperties": {"type": "number"}},
+            "scale": {"type": "number"}, "min_frame_rate": {"type": "number"}, "note": {"type": "string"},
+            "phase_log": {"type": "object", "required": ["file", "pattern"], "properties": {
+                "file": {"type": "string"}, "pattern": {"type": "string", "description": "a regex with (?P<phase>…)"}}},
+            "regions": {"type": "object", "additionalProperties": {"type": "object", "required": ["box"], "properties": {
+                "box": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+                "colours": {"type": "array", "items": {"type": "string"}}, "within": {"type": "number"}}}},
+            "checks": {"type": "object", "additionalProperties": {"type": "object"}}}}},
     },
 }
 

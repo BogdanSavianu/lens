@@ -1,0 +1,8 @@
+{
+ "why": "the drink 1.4 s into the scripted shake (h78): still sloshing, so a check that it has come to rest must flag it. A real moving drink, not a bug: it proves the measure tells moving from resting; no kept recording shows a drink that never sleeps.",
+ "flags": {
+  "motion.settles": [
+   "drink"
+  ]
+ }
+}

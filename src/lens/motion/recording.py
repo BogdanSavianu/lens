@@ -1,0 +1,136 @@
+"""A recording as motion rules see it: its phases, its regions, and measures over them.
+
+Measures are taken at about 1.5 pixels a point (a 3x recording averaged in 2 × 2 blocks), and those that compare one
+moment with the next sample the recording at a fixed rate (30 a second): simctl writes a frame whenever the screen
+changes, often one repeating the last, so raw frame-to-frame steps depend on how busy the Mac was.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from ..errors import CannotJudge
+from ..model.colour import hex_rgb, lab
+from . import video as V
+from .spec import MotionSpec
+
+NEW_PX = 0.001         # a frame is new when over 0.1 % of the region changes by more than 6 grey levels (a repeat,
+                       # re-encoded, still differs by 2–4: codec noise)
+FAST = 1.0             # mean grey change across 100 ms from which a region moves fast enough that every frame drawn
+                       # shows (slow drift changes too little a frame to tell a new frame from a repeat)
+MIN_WINDOWS = 10       # pacing is judged on at least 1 s of fast movement
+MOVED = 0.2            # mean grey change across 100 ms that counts as movement at all
+MIN_MOVED_S = 0.5      # a motion where every region moves less than this didn't play
+
+
+class Recording:
+    def __init__(self, path: Path, spec: MotionSpec):
+        self.path, self.spec = path, spec
+        meta = V.info(path)
+        self.width, self.height, self.duration = meta["width"], meta["height"], meta["duration"]
+        self.step = max(1, round(spec.scale / 1.5))
+        self.measured: list[dict] = []        # what each rule measured, pass or fail (the report shows it)
+
+    # ---- where and when ----
+    def box(self, region: str) -> V.Box:
+        x, y, w, h = (round(v * self.spec.scale) for v in self.spec.regions[region].box)
+        x, y = max(0, min(x, self.width - 1)), max(0, min(y, self.height - 1))
+        return V.Box(x, y, min(w, self.width - x), min(h, self.height - y))
+
+    def span(self, phase: str) -> tuple[float, float]:
+        names = list(self.spec.phases)
+        t0 = self.spec.phases[phase]
+        i = names.index(phase)
+        t1 = self.spec.phases[names[i + 1]] if i + 1 < len(names) else self.duration
+        return min(t0, self.duration), min(t1, self.duration)     # a phase past the recording's end is empty
+
+    # ---- frames ----
+    def frames(self, region: str, t0: float, t1: float, gray: bool = True) -> tuple[np.ndarray, np.ndarray]:
+        """Every frame drawn in [t0, t1), led by the one on screen at t0: a still screen writes no frames, so the
+        state at a moment is the last frame drawn before it (looked for 2 s back, then from the start)."""
+        for back in (0.0, 2.0, t0):
+            fr = list(V.frames(self.path, self.box(region), self.step, max(0.0, t0 - back), t1, gray))
+            if fr and (fr[0][0] <= t0 + 1e-3 or back == t0):
+                break
+        if not fr:
+            raise CannotJudge(f"{self.path.name} has no frames up to {t1:.1f} s")
+        lead = max(0, int(np.searchsorted([t for t, _ in fr], t0, side="right")) - 1)
+        fr = fr[lead:]
+        return np.array([t for t, _ in fr]), np.stack([f for _, f in fr])
+
+    def sampled(self, region: str, t0: float, t1: float, hz: float = 30, gray: bool = True) -> tuple[np.ndarray, np.ndarray]:
+        """The frame on screen at each tick of a fixed clock (the last one drawn by then)."""
+        ts, f = self.frames(region, t0, t1, gray)
+        ticks = np.arange(max(t0, ts[0]), t1, 1 / hz)
+        return ticks, f[np.searchsorted(ts, ticks, side="right") - 1]
+
+    # ---- measures ----
+    def coverage(self, region: str, t0: float, t1: float, hz: float = 30) -> tuple[np.ndarray, np.ndarray]:
+        """How many pixels of the region show its colours, at each tick."""
+        w = self.spec.regions[region]
+        if not w.colours:
+            raise CannotJudge(f"region `{region}` names no colours to track")
+        ref = lab(np.stack([hex_rgb(c) for c in w.colours]))
+        ticks, f = self.sampled(region, t0, t1, hz, gray=False)
+        out = np.empty(len(f))
+        for i, frame in enumerate(f):
+            d = np.linalg.norm(lab(frame)[:, :, None, :] - ref[None, None], axis=-1).min(-1)
+            out[i] = (d < w.within).sum()
+        return ticks, out
+
+    def change(self, region: str, t0: float, t1: float, hz: float = 30) -> tuple[np.ndarray, np.ndarray]:
+        """The mean grey change from one tick to the next (0–255)."""
+        ticks, f = self.sampled(region, t0, t1, hz)
+        return ticks[1:], np.abs(np.diff(f.astype(np.int16), axis=0)).mean(axis=(1, 2))
+
+    def phases_span(self) -> tuple[float, float]:
+        """From the first phase's start to the end of the recording (the launch before it isn't the motion)."""
+        return min(self.spec.phases.values(), default=0.0), self.duration
+
+    def pacing(self) -> dict:
+        """Per region: how long it moved from the first phase on, and new frames a second while it moved fast
+        over the whole recording. A loaded Mac draws few (fitness-app's i78, 2026-12-10: a median of 10 against
+        50–60 on an idle Mac), and a frozen frame never jitters or flickers, so such a run can't be judged."""
+        c0, c1 = self.phases_span()
+        out = {}
+        for name in self.spec.regions:
+            ts, f = self.frames(name, 0, self.duration)
+            f = f.astype(np.int16)
+            new = np.r_[True, (np.abs(np.diff(f, axis=0)) > 6).mean(axis=(1, 2)) > NEW_PX]
+            rates, moved = [], 0
+            for w0 in np.arange(ts[0], ts[-1] - 0.1, 0.1):
+                i, j = np.searchsorted(ts, w0), np.searchsorted(ts, w0 + 0.1) - 1
+                if j <= i:
+                    continue
+                change = np.abs(f[j] - f[i]).mean()
+                moved += change >= MOVED and c0 <= w0 < c1
+                if change >= FAST:
+                    rates.append(new[i + 1:j + 1].sum() / 0.1)
+            out[name] = {"moved_s": round(moved / 10, 1), "fast_s": round(len(rates) / 10, 1),
+                         "new_frames_per_s": round(float(np.median(rates)), 1) if len(rates) >= MIN_WINDOWS else None}
+        return out
+
+    def check_pacing(self) -> dict:
+        """Refuses a run Lens can't judge: one where nothing moved from the first phase on (the motion didn't play:
+        wrong arguments, an app stalled at launch), or one drawn too slowly."""
+        p = self.pacing()
+        if all(v["moved_s"] < MIN_MOVED_S for v in p.values()):
+            c0, c1 = self.phases_span()
+            raise CannotJudge(
+                f"nothing moved in {', '.join(p)} between {c0:.1f} and {c1:.1f} s: {self.spec.name} didn't play",
+                hint="check the motion's launch arguments and the app's log; an app that stalls at launch (a "
+                     "just-booted simulator, a loaded Mac) can run its script before it draws")
+        slow = {n: v["new_frames_per_s"] for n, v in p.items()
+                if v["new_frames_per_s"] is not None and v["new_frames_per_s"] < self.spec.min_frame_rate}
+        if slow:
+            raise CannotJudge(
+                f"the app drew too few frames to judge {self.spec.name}: "
+                + ", ".join(f"{n} {r:.0f} new frames a second while moving" for n, r in slow.items())
+                + f" (below {self.spec.min_frame_rate:.0f}): a loaded Mac, or a slow build",
+                hint="record a Release build on an idle Mac (just after a simulator boot it often isn't); how fast the "
+                     "app draws is the device's to judge, not the simulator's")
+        return p
+
+    def pt_box(self, region: str) -> tuple[float, float, float, float]:
+        return self.spec.regions[region].box

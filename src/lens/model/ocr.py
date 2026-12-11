@@ -6,16 +6,15 @@ Vision's accurate model was reported to regress on iOS 27 (research §4); `lens 
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..errors import EnvironmentProblem
+from ..swifttool import compiled
 
 SOURCE = Path(__file__).with_name("ocr.swift")
-CACHE = Path.home() / ".cache" / "lens" / "bin"
 
 
 @dataclass
@@ -29,16 +28,8 @@ class TextBox:
 
 
 def binary() -> Path:
-    """The compiled tool, rebuilt when ocr.swift changes."""
-    digest = hashlib.sha1(SOURCE.read_bytes()).hexdigest()[:10]
-    exe = CACHE / f"lens-ocr-{digest}"
-    if not exe.exists():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        p = subprocess.run(["xcrun", "swiftc", "-O", "-o", str(exe), str(SOURCE)], capture_output=True, text=True)
-        if p.returncode != 0:
-            raise EnvironmentProblem(f"couldn't compile the OCR tool: {p.stderr.strip()[-400:]}",
-                                     hint="Lens needs Xcode's swiftc (xcode-select -p)")
-    return exe
+    """The compiled tool, rebuilt when its source changes."""
+    return compiled(SOURCE, "ocr", "OCR tool")
 
 
 def read(image: Path, scale: float) -> list[TextBox]:

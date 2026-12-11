@@ -102,6 +102,7 @@ class Config:
     fail_on: str = "error"
     modes: dict[str, dict] = field(default_factory=dict)
     out: Path | None = None
+    motions: dict = field(default_factory=dict)    # name → lens.motion.spec.MotionSpec
 
     @property
     def runs_dir(self) -> Path:
@@ -272,11 +273,21 @@ def load(path: Path | None = None) -> Config:
     for p in rule_paths:
         if not p.exists():
             raise ConfigError(f"rule_paths: {p} doesn't exist")
+    from .motion.spec import parse as parse_motion
+    motions = {}
+    for mname, m in (raw.get("motions") or {}).items():
+        where = f"motions.{mname}"
+        spec = parse_motion(str(mname), m, where)
+        for key, known in (("scene", scenes), ("look", looks), ("screen", screens)):
+            v = getattr(spec, key)
+            if v is not None and v not in known:
+                raise ConfigError(f"{where}.{key}: `{v}` isn't defined (known: {', '.join(known)})")
+        motions[str(mname)] = spec
     out = raw.get("out")
     return Config(root=root, name=str(raw.get("name") or root.name), app=app, device=device, looks=looks,
                   scenes=scenes, rules=_rules(raw.get("rules"), "rules"), rule_paths=rule_paths,
                   ignore=list(raw.get("ignore") or []), fail_on=fail_on, modes=dict(raw.get("modes") or {}),
-                  out=(root / out) if out else None)
+                  out=(root / out) if out else None, motions=motions)
 
 
 STARTER = """\

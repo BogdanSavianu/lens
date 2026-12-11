@@ -6,7 +6,6 @@ time from wherever it is, so Lens counts the turns it made and undoes them.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import subprocess
@@ -14,22 +13,16 @@ import time
 from pathlib import Path
 
 from ..errors import EnvironmentProblem
+from ..swifttool import CACHE, compiled
 
 SOURCE = Path(__file__).with_name("devicehub.swift")
-CACHE = Path.home() / ".cache" / "lens" / "bin"
 FOLDS = {"open": "Open", "closed": "Closed", "partial": "Partially Open", "partially-open": "Partially Open"}
 TURNS = {"none": 0, "portrait": 0, "right": 1, "upside-down": 2, "left": -1}
 
 
 def binary() -> Path:
-    digest = hashlib.sha1(SOURCE.read_bytes()).hexdigest()[:10]
-    exe = CACHE / f"lens-devicehub-{digest}"
-    if not exe.exists():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        p = subprocess.run(["xcrun", "swiftc", "-O", "-o", str(exe), str(SOURCE)], capture_output=True, text=True)
-        if p.returncode != 0:
-            raise EnvironmentProblem(f"couldn't compile the Device Hub tool: {p.stderr.strip()[-400:]}")
-    return exe
+    """The compiled tool, rebuilt when its source changes."""
+    return compiled(SOURCE, "devicehub", "Device Hub tool")
 
 
 def _exe(pid: int) -> str:
