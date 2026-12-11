@@ -4,5 +4,8 @@
   "motion.settles": [
    "drink"
   ]
+ },
+ "called_by": {
+  "motion.settles": "lens: a natural slosh, standing in for a drink that never sleeps"
  }
 }

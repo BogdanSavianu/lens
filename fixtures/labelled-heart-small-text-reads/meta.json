@@ -1,0 +1,27 @@
+{
+ "id": "heart--light--closed",
+ "scene": "heart",
+ "look": "light",
+ "screen": "closed",
+ "args": [
+  "-resetCache",
+  "YES",
+  "-fakeHealth",
+  "day",
+  "-openDetail",
+  "heart"
+ ],
+ "ready": "heart.detail",
+ "ready_s": 4.31,
+ "status_bar_clean": true,
+ "stillness": {
+  "still": true,
+  "seconds": 2.97,
+  "moving_share": 0.0,
+  "shots": 4
+ },
+ "simulator": "iPhone Duo",
+ "runtime": "iOS-27-2-iPhone19-4",
+ "captured_at": "2026-12-11T00:09:18",
+ "seconds": 9.6
+}

@@ -1,0 +1,27 @@
+{
+ "id": "today-no-access--light--closed",
+ "scene": "today-no-access",
+ "look": "light",
+ "screen": "closed",
+ "args": [
+  "-resetCache",
+  "YES",
+  "-fakeHealth",
+  "needsAccess",
+  "-openTab",
+  "today"
+ ],
+ "ready": "today.connect",
+ "ready_s": 3.39,
+ "status_bar_clean": true,
+ "stillness": {
+  "still": true,
+  "seconds": 1.37,
+  "moving_share": 0.0,
+  "shots": 2
+ },
+ "simulator": "iPhone Duo",
+ "runtime": "iOS-27-2-iPhone19-4",
+ "captured_at": "2026-12-11T00:08:38",
+ "seconds": 6.9
+}

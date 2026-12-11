@@ -338,9 +338,11 @@ def cmd_prove(args, out: Out) -> int:
                 lines.append(f"    {'ok ' if c['ok'] else 'BAD'} {c['rule']} should {c['expect']}: found {c.get('found', 0)}"
                              + (f", missing {c['missing']}" if c.get("missing") else "")
                              + "".join(f"\n        · {m}" for m in c["messages"]))
-    lines.append(f"proven to catch a flaw: {', '.join(res['rules']['proven_to_catch']) or 'none'}")
+    lines.append(f"proven to catch a flaw a person or a standard called: {', '.join(res['rules']['proven_to_catch']) or 'none'}")
+    if res["rules"]["caught_only_on_lens_own_call"]:
+        lines.append(f"caught only on Lens's own call (not proof): {', '.join(res['rules']['caught_only_on_lens_own_call'])}")
     if res["rules"]["without_a_bad_fixture"]:
-        lines.append(f"no bad fixture yet: {', '.join(res['rules']['without_a_bad_fixture'])}")
+        lines.append(f"no bad case yet: {', '.join(res['rules']['without_a_bad_fixture'])}")
     out.data(res, lines)
     return PASS if res["ok"] else 1
 
@@ -429,6 +431,17 @@ def cmd_clip(args, out: Out) -> int:
     dest = Path(args.dest) if args.dest else cfg.root / "lens" / "fixtures" / args.name
     make(Path(args.video), spec, region, args.start, args.end, dest)
     out.data({"written": str(dest)}, f"cut to {dest}; say in expect.json what it must flag, pass or refuse")
+    return PASS
+
+
+def cmd_score(args, out: Out) -> int:
+    """How each rule does against a person's labels of a run's findings."""
+    from .report import run as RR
+    from .score import lines, score
+    cfg = _load(args)
+    run = RR.resolve(cfg.runs_dir, args.run)
+    d = score(run, json.loads(Path(args.labels).read_text()), cfg)
+    out.data(d, lines(d))
     return PASS
 
 
@@ -662,6 +675,9 @@ def parser() -> argparse.ArgumentParser:
     r = sub.add_parser("compare", parents=[common], help="what changed since an earlier run: fixed, new, still there")
     r.add_argument("run", nargs="?", help="the newer run (default: the latest)")
     r.add_argument("--since", help="the earlier run (default: the last one that captured any of the same screens)")
+    r = sub.add_parser("score", parents=[common], help="how each rule does against a person's labels of a run's findings")
+    r.add_argument("run", help="the labelled run")
+    r.add_argument("--labels", required=True, help="the labels: {task id: {v: real|fine|unsure, note}}")
     r = sub.add_parser("judge-video", parents=[common], help="judge a recording against one of lens.yml's motions")
     r.add_argument("video", help="the recording (simctl io recordVideo, .mp4 or .mov)")
     r.add_argument("--motion", "-m", required=True, help="the motion in lens.yml whose regions and checks to use")
@@ -689,7 +705,7 @@ def parser() -> argparse.ArgumentParser:
 COMMANDS = {"init": cmd_init, "doctor": cmd_doctor, "setup": cmd_setup, "scenes": cmd_scenes, "rules": cmd_rules, "run": cmd_run,
             "judge": cmd_judge, "report": cmd_report, "runs": cmd_runs, "prove": cmd_prove, "fixture": cmd_fixture,
             "ui": cmd_ui, "app": cmd_app, "tasks": cmd_tasks, "compare": cmd_compare, "schema": cmd_schema,
-            "judge-video": cmd_judge_video, "clip": cmd_clip, "discover": cmd_discover, "device": cmd_device}
+            "judge-video": cmd_judge_video, "score": cmd_score, "clip": cmd_clip, "discover": cmd_discover, "device": cmd_device}
 
 
 def main(argv: list[str] | None = None) -> int:

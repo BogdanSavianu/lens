@@ -1,0 +1,13 @@
+{
+ "why": "Heart: the small notes at 2.36–3.06:1 and the big numbers on the brick ground read fine (Bogdan's labels, 2026-12-11; WCAG's 4.5:1 flagged them all).",
+ "not_flags": {
+  "text.contrast": [
+   "above 100 bpm",
+   "lowest, asleep",
+   "recovery, 1 min",
+   "right now",
+   "−28",
+   "0 min"
+  ]
+ }
+}

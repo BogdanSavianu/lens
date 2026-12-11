@@ -62,10 +62,14 @@ def test_unexposed_flags_drawn_text_without_an_element_and_allows_ocr_misreads(c
 
 
 def test_touch_target_size(capture):
-    small = capture([node("Button", (20, 40, 61, 29), "Pace", "pace"), node("Button", (20, 100, 44, 44), "Ok")],
-                    name="small")
-    f = run(small, "touch.target")
-    assert [x.elements for x in f] == [["pace"]]
+    """WCAG 2.2's 24 × 24 minimum, with its spacing exception: a small target is fine when a 24 pt circle on its centre
+    meets no other target (Bogdan's labels, 2026-12-11: 44 × 44 flagged 20 controls he found fine)."""
+    crowded = capture([node("Button", (20, 40, 18, 18), "Close", "close"), node("Button", (40, 40, 18, 18), "Share", "share"),
+                       node("Button", (20, 100, 61, 29), "Pace", "pace")], name="crowded")
+    assert sorted(x.elements[0] for x in run(crowded, "touch.target")) == ["close", "share"]
+    alone = capture([node("Button", (20, 40, 18, 18), "Close", "close"), node("Button", (200, 300, 44, 44), "Ok")],
+                    name="alone")
+    assert run(alone, "touch.target") == []
 
 
 def test_repeated_number(capture):

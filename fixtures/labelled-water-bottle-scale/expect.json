@@ -1,0 +1,11 @@
+{
+ "why": "Water: the bottle's '= 0.5 L' scale mark is drawn but neither the bottle's label nor anything else on screen gives it (Bogdan's labels: real).",
+ "flags": {
+  "text.unexposed": [
+   "0.5 L"
+  ]
+ },
+ "called_by": {
+  "text.unexposed": "person: Bogdan's labels 2026-12-11"
+ }
+}

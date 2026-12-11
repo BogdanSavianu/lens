@@ -1,0 +1,12 @@
+{
+ "why": "Steps: the small-caps header 'STEPS · FRIDAY, DEC 11' (1.82:1) and the note 'a half-hour stroll after dinner' (1.77:1) are hard to read (Bogdan's labels).",
+ "flags": {
+  "text.contrast": [
+   "STEPS",
+   "half-hour stroll"
+  ]
+ },
+ "called_by": {
+  "text.contrast": "person: Bogdan's labels 2026-12-11"
+ }
+}

@@ -222,7 +222,7 @@ function sample(f) {
   if (!Array.isArray(m.text) || !Array.isArray(m.background)) return "";
   const rgb = a => `rgb(${a.map(Math.round).join(",")})`;
   return `<div class="sample"><span class="aa" style="color:${rgb(m.text)};background:${rgb(m.background)}">Aa</span>
-    <span><b>${m.ratio}:1</b> · needs ${m.needs ?? 4.5}:1${m.font_pt ? ` · text about ${Math.round(m.font_pt)} pt` : ""}</span></div>`;
+    <span><b>${m.ratio}:1</b> · needs ${m.needs ?? 2.3}:1${m.font_pt ? ` · text about ${Math.round(m.font_pt)} pt` : ""}</span></div>`;
 }
 
 function copyText(f) {

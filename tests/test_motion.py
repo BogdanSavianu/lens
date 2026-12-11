@@ -42,7 +42,8 @@ def test_every_motion_proof_holds():
     res = prove([f for f in fixture_folders([FIXTURES]) if f.name.startswith("motion-")])
     bad = {f["fixture"]: [c for c in f["checks"] if not c["ok"]] for f in res["fixtures"] if not f["ok"]}
     assert not bad, bad
-    assert {"motion.edge-jitter", "motion.settles"} <= set(res["rules"]["proven_to_catch"])
+    assert "motion.edge-jitter" in res["rules"]["proven_to_catch"]                  # Bogdan called the jitter
+    assert "motion.settles" in res["rules"]["caught_only_on_lens_own_call"]         # a natural slosh: not proof
 
 
 def test_phases_the_app_never_marked_are_not_a_pass():

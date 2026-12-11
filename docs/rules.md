@@ -7,18 +7,18 @@ settings; `lens rules <id>` explains one.
 
 | Rule | Default | What it checks | How it measures |
 |---|---|---|---|
-| `text.contrast` | error | Text stands out from what's right behind it (WCAG 2: 4.5:1; 3:1 from 18 pt) | On the pixels: OCR's tight box around the text splits into glyphs and background (Otsu on lightness); glyph colour from their core, background from a ring round them, so a halo or shadow counts. Also reports the 10th percentile against single ring pixels (text over a busy map) and APCA Lc |
-| `text.null` | error | No `null`, `nil`, `NaN`, `Optional(…)` on screen or in labels | OCR text and the tree, as whole words |
+| `text.contrast` | error | Text stands out from what's right behind it: 2.3:1 under 18 pt, 1.8:1 from 18 pt (where a person's reading of 30 texts split; `min_ratio: 4.5, min_ratio_large: 3.0` for WCAG AA) | On the pixels: OCR's tight box around the text splits into glyphs and background (Otsu on lightness); glyph colour from their core, background from a ring round them, so a halo or shadow counts. Also reports the 10th percentile against single ring pixels (text over a busy map) and APCA Lc |
+| `text.null` | error | No `null`, `nil`, `NaN`, `Optional(…)` on screen, or in what VoiceOver reads | OCR text and the tree, as whole words; a tree-only finding says VoiceOver reads it and it isn't drawn |
 | `text.truncated` | error | Text isn't cut short with "…" | OCR shows "Wednes…" where the element's label is "Wednesday" |
 | `motion.edge-jitter` | error | A held shape's edges hold still (motions only) | On a recording: how much a region's tracked colours grow or shrink from one 30th of a second to the next while held; flags a median step over 0.35 % ([motion.md](motion.md)) |
 | `motion.settles` | error | A motion comes to rest (motions only) | The region's median grey change a 30th of a second over the last second of a phase; flags over 0.08 |
 | `text.label-not-drawn` | error | A button's label is drawn on it | Controls shaped to hold text (20–64 pt tall, at least 1.8× as wide) with a label in the tree, where OCR reads nothing inside and under 2 % of the inside (between the rounded ends) differs from its median colour. An icon button draws its icon and passes |
-| `text.unexposed` | warn | Text a person sees is also in the accessibility tree | OCR text with no element there that reads it (fuzzy: OCR misreads handwriting). Skips the 9:41 Lens set |
+| `text.unexposed` | warn | Text a person sees is also in the accessibility tree | OCR text no element under it reads. Exposed: text inside a heading or text element, whatever OCR made of it (display type misreads); lettering inside a labelled graphic (an image, a drawn view), which VoiceOver reads by the graphic's label. Still flagged: a number or measurement in a graphic that neither its label nor anything else on screen gives |
 | `text.repeated-number` | warn, off | Each number shows once per screen | OCR numbers of 2+ digits appearing twice, apart |
 | `layout.overlap` | error | Readable things and controls don't overlap | Two elements, neither holding the other, overlapping by a quarter of the smaller or more (less is two hit areas meeting) |
 | `layout.clipped` | error | Nothing readable runs off the left or right edge | Frames past the screen's width, except inside a scroll area |
 | `layout.near-miss` | info | Left edges 0.75–3 pt apart should line up | Frames in a column |
-| `touch.target` | warn | Controls are 44 × 44 pt or more | The element's frame (warns only: a hit area can be larger than its frame) |
+| `touch.target` | warn | Controls are 24 × 24 pt, or spaced so a 24 pt circle on their centre meets no other target (WCAG 2.2, 2.5.8). Apple's 44 × 44 flagged 20 controls a person found fine | The element's frame, which can be smaller than a hit area, so it warns |
 
 ## text.placeholder-dash (warn)
 

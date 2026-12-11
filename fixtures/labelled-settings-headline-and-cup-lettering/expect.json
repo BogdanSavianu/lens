@@ -1,0 +1,10 @@
+{
+ "why": "Settings: OCR misreads the 'SETTINGS' headline (exposed as 'SET TINGS') as 'SEU', and the cup's lettering 'you're gonna' is part of the art. Neither is missing from VoiceOver (Bogdan's labels).",
+ "not_flags": {
+  "text.unexposed": [
+   "SEU",
+   "you're",
+   "gonna"
+  ]
+ }
+}

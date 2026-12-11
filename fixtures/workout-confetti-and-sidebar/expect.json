@@ -1,11 +1,8 @@
 {
- "why": "The workout page under the record's confetti: cream poster type on the mint ground really is low contrast; the vertical bar's tab items meet by 8 pt (hit areas, not occlusion); 9:41 is the clock Lens set; the handwritten note is in the tree though OCR misreads it.",
+ "why": "The workout page under the record's confetti: cream poster type on the mint ground really is low contrast; the vertical bar's tab items meet by 8 pt (hit areas, not occlusion); 9:41 is the clock Lens set; the handwritten note is in the tree though OCR misreads it. The 26 × 36 pt delete button is fine (Bogdan's labels, 2026-12-11).",
  "flags": {
   "text.contrast": [
    "OUTDOOR RUN"
-  ],
-  "touch.target": [
-   "workout.delete"
   ],
   "text.unexposed": [
    "300m"
@@ -19,6 +16,13 @@
   "text.unexposed": [
    "9:41",
    "South"
+  ],
+  "touch.target": [
+   "workout.delete"
   ]
+ },
+ "called_by": {
+  "text.contrast": "person: Bogdan's labels 2026-12-11 (OUTDOOR RUN, real)",
+  "text.unexposed": "lens: a map tile's place label read by OCR"
  }
 }

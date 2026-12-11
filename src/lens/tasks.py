@@ -38,7 +38,7 @@ TITLES = {
 def fixed_when(rule: str, measured: dict) -> str:
     """What a passing check looks like, in words an agent can verify."""
     return {
-        "text.contrast": f"the text's contrast against what's behind it is at least {measured.get('needs', 4.5)}:1 "
+        "text.contrast": f"the text's contrast against what's behind it is at least {measured.get('needs', 2.3)}:1 "
                          "in every look listed (Lens measures the drawn glyphs against the pixels around them, so a "
                          "darker or lighter text colour, a halo, shadow or backing all count)",
         "text.null": "no element's label or value shows nil, null, nan, undefined or Optional(…)",
@@ -47,8 +47,8 @@ def fixed_when(rule: str, measured: dict) -> str:
                           "drawing is marked decorative on purpose",
         "text.truncated": "the full text fits (no … at the end), at the sizes listed",
         "text.label-not-drawn": "the label is drawn on the control and OCR reads it (and text.contrast passes it)",
-        "touch.target": "the control's hit area is at least 44 × 44 pt (padding and contentShape count; the drawing "
-                        "can stay small)",
+        "touch.target": "the control's hit area is at least 24 × 24 pt, or no other target comes within 12 pt of its "
+                        "centre (padding and contentShape count; the drawing can stay small)",
         "layout.overlap": "the two elements no longer overlap",
         "layout.clipped": "the element sits fully inside the screen's width",
     }.get(rule, "the rule no longer reports it")

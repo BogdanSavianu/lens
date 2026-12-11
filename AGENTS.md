@@ -81,6 +81,12 @@ has none, the check refuses and says what the app must add. Add it to the app, n
 The copy is flat: before trusting a check on it, ask whether the flagged shape could be the view through a 3D object
 (near wall in front of the far side). A frame that matches the rule's own definition is not proof of a flaw.
 
+## Verifying a rule
+
+Before calling a rule done, read [docs/verifying.md](docs/verifying.md): a person's labels (`lens score <run> --labels
+…`), `called_by` in every fixture, and red-green against the old rule. A rule proven only on its own definition isn't
+proven.
+
 ## Rules of thumb
 
 - **A finding is evidence, not a verdict.** Read `measured` and look at the box. A contrast finding on a brand

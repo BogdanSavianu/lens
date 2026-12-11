@@ -7,7 +7,10 @@ trusted only once it has caught the flaw it exists for and passed the frame it m
                   "not_flags": {"text.contrast": ["Heart", "Route"]}}
 
 `flags` maps a rule to strings that must each appear in one of its findings (message or elements); an empty list
-means "at least one finding". `quiet` lists rules that must find nothing. `not_flags` maps a rule to strings none of
+means "at least one finding". `called_by` says, per flagged rule, who called the bad case a flaw: "person: …" (the
+app's owner, a user), "standard: …" (WCAG, Apple's HIG) or "lens: …" (Lens's own definition). A rule counts as
+proven only on a person's or a standard's call: a frame that matches the rule's own definition proves the detector,
+not a flaw (fitness-app, 2026-12-11: a check "proven" on its own call flagged the view through a glass). `quiet` lists rules that must find nothing. `not_flags` maps a rule to strings none of
 its findings may mention (the rule may find other things: a good fixture for one flaw on a busy screen).
 
 A motion fixture is a clip instead (`lens clip`): clip.mp4, motion.json (its phases, region and checks) and
@@ -54,14 +57,20 @@ def prove(folders: list[Path]) -> dict:
                            "messages": [f.message for f, t in zip(mine, text) if any(norm_text(n) in t for n in hit)][:6]})
         for c in crashed:
             checks.append({"rule": c["rule"], "expect": "no crash", "ok": False, "messages": [c["error"]]})
+        for c in checks:
+            if c["expect"] == "flag":
+                c["called_by"] = (expect.get("called_by") or {}).get(c["rule"], "lens: not recorded")
         results.append({"fixture": folder.name, "why": expect.get("why", ""), "ok": all(c["ok"] for c in checks),
                         "checks": checks})
     rules_tested = {c["rule"] for r in results for c in r["checks"]}
-    caught = {c["rule"] for r in results for c in r["checks"] if c["expect"] == "flag" and c["ok"]}
+    caught = [c for r in results for c in r["checks"] if c["expect"] == "flag" and c["ok"]]
+    called = {c["rule"] for c in caught if not c.get("called_by", "lens").startswith("lens")}
+    own = {c["rule"] for c in caught} - called
     untested = sorted(set(R.RULES) - rules_tested)
     return {"ok": all(r["ok"] for r in results), "fixtures": results,
-            "rules": {"tested": sorted(rules_tested), "proven_to_catch": sorted(caught),
-                      "without_a_bad_fixture": sorted(set(R.RULES) - caught), "untested": untested}}
+            "rules": {"tested": sorted(rules_tested), "proven_to_catch": sorted(called),
+                      "caught_only_on_lens_own_call": sorted(own),
+                      "without_a_bad_fixture": sorted(set(R.RULES) - called - own), "untested": untested}}
 
 
 def _expect_findings(expect: dict, findings: list) -> list[dict]:
@@ -103,6 +112,9 @@ def _prove_motion(folder: Path, expect: dict) -> dict:
         checks += [{"rule": c["rule"], "expect": "no crash", "ok": False, "messages": [c["error"]]} for c in crashed]
     elif wanted:
         checks += [{"rule": rid, "expect": "judged", "ok": False, "messages": [f"refused: {refused}"]} for rid in wanted]
+    for c in checks:
+        if c["expect"] == "flag":
+            c["called_by"] = (expect.get("called_by") or {}).get(c["rule"], "lens: not recorded")
     return {"fixture": folder.name, "why": expect.get("why", ""), "ok": all(c["ok"] for c in checks),
             "checks": checks, "measured": rec.measured}
 

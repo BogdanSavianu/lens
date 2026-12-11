@@ -1,0 +1,10 @@
+{
+ "why": "Rings: the D / M / Y segments (45 × 33 pt) are fine to tap (Bogdan's labels).",
+ "not_flags": {
+  "touch.target": [
+   "rings.mode.D",
+   "rings.mode.M",
+   "rings.mode.Y"
+  ]
+ }
+}

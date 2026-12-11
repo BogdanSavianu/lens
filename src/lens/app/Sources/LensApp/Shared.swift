@@ -54,7 +54,7 @@ struct ContrastSample: View {
                     .background(rgb(b), in: .rect(cornerRadius: 7))
                     .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.black.opacity(0.12)))
                 (Text("\(ratio.formatted(.number.precision(.fractionLength(0...2)))):1").bold().foregroundStyle(.primary)
-                 + Text("  ·  needs \((m["needs"]?.number ?? 4.5).formatted()):1"
+                 + Text("  ·  needs \((m["needs"]?.number ?? 2.3).formatted()):1"
                         + (m["font_pt"]?.number.map { "  ·  text about \(Int($0.rounded())) pt" } ?? "")))
                     .font(.callout).foregroundStyle(.secondary)
             }

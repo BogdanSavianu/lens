@@ -12,5 +12,9 @@
  "quiet": [
   "layout.clipped",
   "text.label-not-drawn"
- ]
+ ],
+ "called_by": {
+  "text.contrast": "person: Bogdan 2026-12-10 (white labels on the day map, as hard to read as ink)",
+  "text.null": "lens: the route chart's VoiceOver label reads 'nan' (awaiting Bogdan's call)"
+ }
 }

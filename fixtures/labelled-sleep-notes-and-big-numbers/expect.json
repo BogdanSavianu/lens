@@ -1,0 +1,16 @@
+{
+ "why": "Sleep: the handwritten note 'the cup is well rested, mostly' at 1.8:1 is hard to read; the 130 pt '7 H 24 ASLEEP' at 1.95:1 reads fine (Bogdan's labels).",
+ "flags": {
+  "text.contrast": [
+   "well rested"
+  ]
+ },
+ "not_flags": {
+  "text.contrast": [
+   "7 H 24"
+  ]
+ },
+ "called_by": {
+  "text.contrast": "person: Bogdan's labels 2026-12-11"
+ }
+}

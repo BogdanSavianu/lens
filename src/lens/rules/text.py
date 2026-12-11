@@ -6,7 +6,7 @@ import re
 from collections import defaultdict
 
 from ..model.colour import glyph_contrast
-from ..model.scene import area, intersect, norm_text
+from ..model.scene import area, intersect, norm_text, contains as contains_box
 from . import Finding, rule
 
 WORDY = re.compile(r"[A-Za-z0-9]{2,}")
@@ -20,9 +20,12 @@ def _font_pt(box_h: float) -> float:
 @rule("text.contrast", severity="error",
       summary="Text must stand out from what's right behind it",
       why="Measured on the screenshot's own pixels, so it catches text over maps, photos, glass and gradients that "
-          "the accessibility tree can't see behind (WCAG 2: 4.5:1, 3:1 for text 18 pt and up). The ratio of the "
-          "glyphs' core colour to the ring of pixels around them counts any halo or shadow drawn to help it read.",
-      options={"min_ratio": 4.5, "min_ratio_large": 3.0, "large_pt": 18.0})
+          "the accessibility tree can't see behind. The ratio of the glyphs' core colour to the ring of pixels around "
+          "them counts any halo or shadow drawn to help it read. The limits, 2.3:1 under 18 pt and 1.8:1 from 18 pt, "
+          "are where a person's own reading of 30 texts split (fitness-app, Bogdan's labels, 2026-12-11: WCAG 2's "
+          "4.5:1 and 3:1 flagged text he reads easily). Set min_ratio 4.5 and min_ratio_large 3.0 for WCAG AA "
+          "conformance.",
+      options={"min_ratio": 2.3, "min_ratio_large": 1.8, "large_pt": 18.0})
 def contrast(scene, opts):
     judged: set[int] = set()
     # innermost elements first, so a text is judged for the element that draws it, not a container around it
@@ -86,8 +89,9 @@ def null_text(scene, opts):
     for e in scene.visible():
         m = NULLISH.search(e.text)
         if m and norm_text(e.text) not in seen:
-            yield Finding(message=f'{e.name()} reads "{e.text[:60]}" ({m.group(1)})', box=e.frame,
-                          elements=[e.name()], measured={"source": "tree"})
+            yield Finding(message=f'VoiceOver reads {e.name()} as "{e.text[:60]}" ({m.group(1)}); it isn\'t drawn on screen',
+                          box=e.frame, elements=[e.name()], measured={"source": "tree"},
+                          hint="the accessibility label or value is built from a missing number: give it a fallback")
 
 
 ELLIPSIS = re.compile(r"(…|\.\.\.)\s*$")
@@ -123,10 +127,22 @@ def unexposed(scene, opts):
             continue
         if n == clock:
             continue   # the status bar's time, which Lens itself set to 9:41
-        here = [norm_text(e.text) for e in scene.elements_at(t.box) if e.text]
+        under = [e for e in scene.elements_at(t.box) if e.text]
+        here = [norm_text(e.text) for e in under]
         if any(n in x or (len(x) >= 3 and x in n) or _similar(n, x) for x in here):
             continue
+        # a heading or a line of text the tree exposes is that text, whatever OCR made of its display type
+        # ("SEU" for the "SETTINGS" headline, labelled "SET TINGS", fitness-app 2026-12-11)
+        if any(e.type in ("StaticText", "Heading") and contains_box(e.frame, t.box) for e in under):
+            continue
         elsewhere = any(n in x for x in exposed)
+        # inside a labelled graphic (an image, a drawn view, a button) lettering is part of the art, and VoiceOver
+        # reads the graphic's label (the cup's "you're gonna need this"); a number or measurement it shows that
+        # neither its label nor anything else on screen gives is still missing ("= 0.5 L" on the water bottle)
+        graphic = [e for e in under if e.type not in ("StaticText", "Heading", "Application", "Window", "Group",
+                                                       "ScrollArea", "Other") and contains_box(e.frame, t.box)]
+        if graphic and (not re.search(r"\d", t.text) or elsewhere):
+            continue
         yield Finding(message=f'"{t.text}" is on screen but not in the accessibility tree'
                               + (" here (another element elsewhere reads it)" if elsewhere else ""),
                       box=t.box, measured={"confidence": round(t.confidence, 2), "elsewhere": elsewhere},

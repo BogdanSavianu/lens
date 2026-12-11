@@ -1,0 +1,9 @@
+{
+ "why": "Today without Health access: the cup's lettering 'You're gonna' is part of the cup's art, which VoiceOver reads as 'The matcha cup, filled to today's rings' (Bogdan's labels).",
+ "not_flags": {
+  "text.unexposed": [
+   "You're",
+   "gonna"
+  ]
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "id": "steps--light--closed",
+ "scene": "steps",
+ "look": "light",
+ "screen": "closed",
+ "args": [
+  "-resetCache",
+  "YES",
+  "-fakeHealth",
+  "day",
+  "-openDetail",
+  "steps"
+ ],
+ "ready": "steps.detail",
+ "ready_s": 4.38,
+ "status_bar_clean": true,
+ "stillness": {
+  "still": true,
+  "seconds": 1.43,
+  "moving_share": 0.0,
+  "shots": 2
+ },
+ "simulator": "iPhone Duo",
+ "runtime": "iOS-27-2-iPhone19-4",
+ "captured_at": "2026-12-11T00:09:01",
+ "seconds": 8.1
+}

@@ -1,0 +1,27 @@
+{
+ "id": "rings--light--closed",
+ "scene": "rings",
+ "look": "light",
+ "screen": "closed",
+ "args": [
+  "-resetCache",
+  "YES",
+  "-fakeHealth",
+  "day",
+  "-openDetail",
+  "rings"
+ ],
+ "ready": "rings.donut",
+ "ready_s": 4.34,
+ "status_bar_clean": true,
+ "stillness": {
+  "still": true,
+  "seconds": 7.76,
+  "moving_share": 0.0,
+  "shots": 10
+ },
+ "simulator": "iPhone Duo",
+ "runtime": "iOS-27-2-iPhone19-4",
+ "captured_at": "2026-12-11T00:08:53",
+ "seconds": 14.4
+}

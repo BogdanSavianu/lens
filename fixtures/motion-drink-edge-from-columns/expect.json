@@ -6,5 +6,8 @@
    "lean 45° left"
   ]
  },
- "cannot_judge": false
+ "cannot_judge": false,
+ "called_by": {
+  "motion.edge-jitter": "person: Bogdan 2026-12-10 ('very very jittery')"
+ }
 }

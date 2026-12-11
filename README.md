@@ -165,7 +165,8 @@ finding to pass).
 | `lens discover [src]` | Finds launch arguments, identifiers and URL schemes, and drafts scenes. `--probe` picks each scene's `ready` on the simulator; `--trace` logs every settings key the app reads |
 | `lens run --motion <name>` | Records a motion from `lens.yml` (a scripted lean, a loop) and judges it: edges that jitter, motion that doesn't settle; refuses a run drawn too slowly to judge ([docs/motion.md](docs/motion.md)) |
 | `lens judge-video <file> -m <motion>`, `lens clip` | Judges a recording that's already made; cuts part of one into a motion fixture |
-| `lens prove` | Runs every rule against its fixtures: bad screens it must flag, good ones it must pass |
+| `lens prove` | Runs every rule against its fixtures: bad screens it must flag, good ones it must pass, and who called each flaw |
+| `lens score <run> --labels <file>` | How each rule does against a person's labels of a run's findings ([docs/verifying.md](docs/verifying.md)) |
 | `lens fixture <capture> <name>` | Turns a capture into a fixture |
 | `lens rules [id]` | Lists the rules, or explains one |
 | `lens device status`, `lens device grant` | Device Hub (folding and rotating screens) and the Accessibility permission it needs |
