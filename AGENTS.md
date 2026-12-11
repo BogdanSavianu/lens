@@ -73,11 +73,13 @@ numbers, passed or not. `cannot-judge` (exit 2) is never a pass: read `reason`. 
 too few frames, a motion that didn't play moves nothing, and an app that never logged its phases leaves nothing to
 judge. Record a Release build on an idle Mac, and say a motion works only after a run that judged it.
 
-Checks of what was drawn where (`needs: truth` in `lens rules`, such as glass showing through a drink) run on the
+Checks of what was drawn where (`needs: truth` in `lens rules`) run on the
 app's **truth copy**: a launch argument that draws, beside the moving thing and in the same frame, a copy of it in flat
 colours from the same state and values. Never a second launch: a chaotic motion differs between launches. If a motion
 has none, the check refuses and says what the app must add. Add it to the app, never a guess from the art's pixels
 ([docs/motion.md](docs/motion.md), "Truth renders").
+The copy is flat: before trusting a check on it, ask whether the flagged shape could be the view through a 3D object
+(near wall in front of the far side). A frame that matches the rule's own definition is not proof of a flaw.
 
 ## Rules of thumb
 

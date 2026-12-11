@@ -70,14 +70,7 @@ Every change is tested on a matrix, never one recording (Bogdan, 2026-12-11: "wo
 - **fitness-app's nine kept recordings.** Verdicts unchanged through every measure change.
 - **Seven live states of the cup, each one launch with its truth copy in the same frames** (2026-12-11): 78 kcal,
   thin 52, your day 225, strawberry only 300, mid 400, both closed 500, and your day in dark mode. All judged; none
-  refused. Glass through the drink shows only in the shake, and only where the cup in the same frame shows glass:
-  - small gaps under wave crests at 52 (73 pt²), 78 (2.5 pt²) and 300 (10 pt²);
-  - pockets between translucent matcha sheets in the full cups, 400 (6,342 pt²) and 500 (4,533 pt²);
-  - none on your day, light or dark.
-
-  Whether the big pockets are flaws or air a hard shake traps is a design call. The first matrix recorded the truth
-  as a second launch, which showed a different shake (see "Truth renders"). Its pairings were wrong and are
-  replaced by these.
+  refused; jitter and settling pass everywhere.
 
 The matrix found six flaws in Lens itself, all fixed:
 1. Movement measured between frames in a window depended on the frame rate (30 fps read as "nothing moved").
@@ -145,6 +138,18 @@ Rules for the app's truth copy:
   day's tags lie lower.
 - **A test mode only.** It is never shown to a person.
 
+**What a truth copy can't tell: depth.** It is flat. It says what each pixel shows, not whether that is the near wall
+or the far side. A check that reads shapes in it as if they were the liquid's shape will mistake the view through a
+3D glass for a flaw. The first truth check, `motion.truth-holes` ("glass enclosed by drink is a hole"), did exactly
+that, and it was withdrawn on 2026-12-11. In every state it flagged the shake. Each time the strawberry or matcha
+jumped up the near wall, the drink on the far side showed behind it, and the glass between them is natural (Bogdan:
+"the shape of the strawberry jumping up formed a hole with the rest of it from behind which is natural"). The check
+was "proven" on one of those frames. That proved the detector found what it looks for, not that anything was wrong.
+
+A check of what was drawn where needs two things first: a definition of the flaw that holds for the 3D object being
+drawn, and a bad recording a person has called a flaw. A frame where the pixels match the rule's own definition is not
+evidence.
+
 fitness-app's is `-cupTruth YES` (`CupView` draws it; `cupDrinkSim`'s `truth`; the front art is erased with
 `destinationOut`). Every drawn frame is judged, not a sample: a flaw that lasts one frame was caught or missed by
 where ten-a-second ticks fell.
@@ -155,7 +160,6 @@ where ten-a-second ticks fell.
 |---|---|---|
 | `motion.edge-jitter` | How much the region's tracked colour grows or shrinks from one 30th of a second to the next while held: the **mean** step, after `skip_s` for the pose to arrive. Flags over 0.6 %. The mean, not the median: an edge that jumps on fewer than half the ticks has a median of zero | Column-built edges (`b52`, `b52b`): 0.97–2.1 %. Plane-built (six kept runs, seven live states): 0.06–0.46 %. Synthetic jumps averaging 1.3 px a frame: 1.1 %; a 0.3 px shimmer passes (the floor) |
 | `motion.settles` | The region's median colour change a tick (each channel less 4 levels of compression noise) over the last `window_s` of each phase listed. Flags over 0.08 | A resting drink: 0.00–0.04. One still sloshing: 0.8. Synthetic: a decaying slosh passes, an endless one flags |
-| `motion.truth-holes` (needs truth) | In every drawn frame of the truth copy: background-class pixels (dry glass) completely enclosed by the liquid classes, in pieces of at least `min_pt2` (2 pt² of the real drawing) | Seven live states, one launch each: holes only in the shake, matching visible glass on the cup in the same frame (a triangle under a wave crest at 52 kcal; pockets between matcha sheets in full cups). Your day and its dark version: none |
 
 Measures run at about 1.5 pixels a point. Change is measured in colour, with each channel's compression noise taken
 off (a red drink moving over an equally bright lilac barely changes in grey). Movement compares what was on screen
@@ -177,8 +181,6 @@ thing's own colour is what separates them, which is what fitness-app's proven ch
 | `motion-loaded-mac` | `i78`, the same phase | be refused |
 | `motion-drink-still-sloshing` | `h78`, 1.4 s into the shake | flag `motion.settles` |
 | `motion-drink-at-rest` | `h78`, the end | stay quiet |
-| `motion-drink-glass-in-a-wave` | 52 kcal, one launch with its truth copy, in the shake: a wave crest closes over a triangle of glass, the same shape in the copy and on the cup | flag `motion.truth-holes` |
-| `motion-drink-whole-in-a-shake` | your day (225), the same part of the shake | stay quiet |
 
 Breaking each measure fails exactly its own fixture (checked 2026-12-11). The sloshing drink is a real moving drink,
 not a bug: no kept recording shows a drink that never sleeps.

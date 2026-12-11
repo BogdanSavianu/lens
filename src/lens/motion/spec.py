@@ -15,7 +15,6 @@
         checks:
           motion.edge-jitter: {region: drink, phases: [lean]}
           motion.settles: {region: drink, phases: [end]}
-          motion.truth-holes: {region: drink}
         truth:                                # the app's truth render: in the same frame as the real drawing, from the
           args: [-cupTruth, "YES"]            # same state, each pixel's kind in a flat colour; checks of what was
           region: cup-truth                   # drawn where need it. `region` holds the copy, drawn at `scale`

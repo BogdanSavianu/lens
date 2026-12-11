@@ -74,7 +74,8 @@ def test_a_check_of_what_was_drawn_where_requires_the_apps_truth_render():
     R.load_builtins()
     folder = FIXTURES / "motion-drink-edge-plane"
     m = json.loads((folder / "motion.json").read_text())
-    m["checks"] = {"motion.truth-holes": {"region": "drink"}}
+    from test_motion_synthetic import _truth_shares  # noqa: F401  (registers test.truth-shares, which needs a truth copy)
+    m["checks"] = {"test.truth-shares": {"region": "drink"}}
     with pytest.raises(ConfigError, match="needs the app's truth render") as e:
         judge(folder / "clip.mp4", parse("m", m, "motion.json"))
     assert "same frame" in e.value.hint

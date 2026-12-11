@@ -11,7 +11,6 @@ settings; `lens rules <id>` explains one.
 | `text.null` | error | No `null`, `nil`, `NaN`, `Optional(…)` on screen or in labels | OCR text and the tree, as whole words |
 | `text.truncated` | error | Text isn't cut short with "…" | OCR shows "Wednes…" where the element's label is "Wednesday" |
 | `motion.edge-jitter` | error | A held shape's edges hold still (motions only) | On a recording: how much a region's tracked colours grow or shrink from one 30th of a second to the next while held; flags a median step over 0.35 % ([motion.md](motion.md)) |
-| `motion.truth-holes` | error | Nothing shows through the drink (motions with a truth render) | In every drawn frame of the app's truth render: background-class pixels enclosed by the liquid classes ([motion.md](motion.md), "Truth renders") |
 | `motion.settles` | error | A motion comes to rest (motions only) | The region's median grey change a 30th of a second over the last second of a phase; flags over 0.08 |
 | `text.label-not-drawn` | error | A button's label is drawn on it | Controls shaped to hold text (20–64 pt tall, at least 1.8× as wide) with a label in the tree, where OCR reads nothing inside and under 2 % of the inside (between the rounded ends) differs from its median colour. An icon button draws its icon and passes |
 | `text.unexposed` | warn | Text a person sees is also in the accessibility tree | OCR text with no element there that reads it (fuzzy: OCR misreads handwriting). Skips the 9:41 Lens set |
