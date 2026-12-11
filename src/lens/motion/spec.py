@@ -15,6 +15,10 @@
         checks:
           motion.edge-jitter: {region: drink, phases: [lean]}
           motion.settles: {region: drink, phases: [end]}
+          motion.truth-holes: {region: drink}
+        truth:                                # the app's truth render: the same motion again, each pixel's kind drawn
+          args: [-cupTruth, "YES"]            # in a flat colour; checks of what was drawn where need it
+          classes: {strawberry: "#FF0000", matcha: "#00FF00", glass: "#0000FF", lid: "#FFFF00"}
 """
 from __future__ import annotations
 
@@ -50,9 +54,10 @@ class MotionSpec:
     screen: str | None = None
     note: str = ""
     phase_log: dict | None = None         # {file, pattern}: phases from the app's log instead of fixed times
+    truth: dict | None = None             # {args, classes: {name: "#RRGGBB"}, within}: the app's truth render
 
     def to_json(self) -> dict:
-        return {"phases": self.phases, "scale": self.scale, "min_frame_rate": self.min_frame_rate,
+        return {"phases": self.phases, "scale": self.scale, "min_frame_rate": self.min_frame_rate, "truth": self.truth,
                 "regions": {n: {"box": list(w.box), "colours": w.colours, "within": w.within} for n, w in self.regions.items()},
                 "checks": self.checks}
 
@@ -92,7 +97,23 @@ def parse(name: str, d: dict, where: str) -> MotionSpec:
                       scale=float(d.get("scale", 3.0)), min_frame_rate=float(d.get("min_frame_rate", 30.0)),
                       scene=d.get("scene"), args=[str(a) for a in d.get("args") or []],
                       seconds=float(d.get("seconds", 10.0)), look=d.get("look"), screen=d.get("screen"),
-                      note=str(d.get("note", "")), phase_log=_phase_log(d.get("phase_log"), f"{where}.phase_log"))
+                      note=str(d.get("note", "")), phase_log=_phase_log(d.get("phase_log"), f"{where}.phase_log"),
+                      truth=_truth(d.get("truth"), f"{where}.truth"))
+
+
+def _truth(d, where: str) -> dict | None:
+    if d is None:
+        return None
+    if not isinstance(d, dict) or not isinstance(d.get("classes"), dict) or len(d["classes"]) < 2:
+        raise ConfigError(f"{where}: {{args: [launch arguments that turn the truth render on], "
+                          "classes: {name: \"#RRGGBB\", …} (two or more)}")
+    for name, c in d["classes"].items():
+        try:
+            hex_rgb(str(c))
+        except ValueError as e:
+            raise ConfigError(f"{where}.classes.{name}: {e}")
+    return {"args": [str(a) for a in d.get("args") or []], "classes": {str(k): str(v) for k, v in d["classes"].items()},
+            "within": float(d.get("within", 100.0))}     # RGB distance: flat colours sit 255 apart
 
 
 def _phase_log(d, where: str) -> dict | None:

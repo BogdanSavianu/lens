@@ -31,6 +31,7 @@ class Recording:
         self.width, self.height, self.duration = meta["width"], meta["height"], meta["duration"]
         self.step = max(1, round(spec.scale / 1.5))
         self.measured: list[dict] = []        # what each rule measured, pass or fail (the report shows it)
+        self.truth: Recording | None = None   # the app's truth render of the same motion (spec.truth), if recorded
 
     # ---- where and when ----
     def box(self, region: str) -> V.Box:
@@ -79,6 +80,22 @@ class Recording:
             out[i] = (d < w.within).sum()
         return ticks, out
 
+    def classes(self, region: str, t0: float, t1: float) -> tuple[np.ndarray, np.ndarray, list[str]]:
+        """A truth render's pixels as kinds, in every frame drawn in [t0, t1) (a flaw can last a single frame: sampled
+        ten times a second, a sheet of drink over glass for under 0.1 s was caught or missed by where the ticks
+        fell): the index of the nearest of `truth.classes` within RGB distance `truth.within`, or -1 (anti-aliased
+        edges, the page behind). Frames that repeat the last are skipped."""
+        names = list(self.spec.truth["classes"])
+        ref = np.stack([hex_rgb(self.spec.truth["classes"][n]) for n in names]).astype(np.float32)
+        ts, f = self.frames(region, t0, t1, gray=False)
+        keep = [0] + [i for i in range(1, len(f)) if not np.array_equal(f[i], f[i - 1])]
+        out = np.empty((len(keep),) + f.shape[1:3], np.int8)
+        for j, i in enumerate(keep):
+            d = ((f[i].astype(np.float32)[:, :, None, :] - ref[None, None]) ** 2).sum(-1)
+            k = d.argmin(-1)
+            out[j] = np.where(d.min(-1) < self.spec.truth["within"] ** 2, k, -1)
+        return ts[keep], out, names
+
     def change(self, region: str, t0: float, t1: float, hz: float = 30) -> tuple[np.ndarray, np.ndarray]:
         """The mean grey change from one tick to the next (0–255)."""
         ticks, f = self.sampled(region, t0, t1, hz)
@@ -107,7 +124,7 @@ class Recording:
                 moved += change >= MOVED and c0 <= w0 < c1
                 if change >= FAST:
                     rates.append(new[i + 1:j + 1].sum() / 0.1)
-            out[name] = {"moved_s": round(moved / 10, 1), "fast_s": round(len(rates) / 10, 1),
+            out[name] = {"moved_s": round(float(moved) / 10, 1), "fast_s": round(len(rates) / 10, 1),
                          "new_frames_per_s": round(float(np.median(rates)), 1) if len(rates) >= MIN_WINDOWS else None}
         return out
 

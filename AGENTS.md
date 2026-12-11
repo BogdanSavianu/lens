@@ -73,6 +73,11 @@ numbers, passed or not. `cannot-judge` (exit 2) is never a pass: read `reason`. 
 too few frames, a motion that didn't play moves nothing, and an app that never logged its phases leaves nothing to
 judge. Record a Release build on an idle Mac, and say a motion works only after a run that judged it.
 
+Checks of what was drawn where (`needs: truth` in `lens rules`, such as glass showing through a drink) run on the
+app's **truth render**: a launch argument that draws the moving thing in flat colours from the same values as its
+real drawing. Lens records it as a second run. If a motion has none, the check refuses and says what the app must
+add. Add it to the app, never a guess from the art's pixels ([docs/motion.md](docs/motion.md), "Truth renders").
+
 ## Rules of thumb
 
 - **A finding is evidence, not a verdict.** Read `measured` and look at the box. A contrast finding on a brand

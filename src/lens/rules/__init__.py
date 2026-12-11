@@ -55,9 +55,10 @@ class Rule:
     options: dict = field(default_factory=dict)
     source: str = "built-in"
     kind: str = "screen"          # screen: judges one capture; motion: judges a recording (lens.yml motions)
+    needs: tuple = ()             # motion rules: what the app must expose ("truth": its truth render)
 
     def to_json(self) -> dict:
-        return {"id": self.id, "kind": self.kind, "severity": self.severity, "summary": self.summary, "why": self.why,
+        return {"id": self.id, "kind": self.kind, "needs": list(self.needs), "severity": self.severity, "summary": self.summary, "why": self.why,
                 "default_on": self.default_on, "options": self.options, "source": self.source}
 
 
@@ -66,7 +67,7 @@ _loading_source = "built-in"
 
 
 def rule(id: str, *, severity: str = "error", summary: str, why: str, default_on: bool = True,
-         options: dict | None = None, kind: str = "screen"):
+         options: dict | None = None, kind: str = "screen", needs: tuple = ()):
     """Registers a rule. `options` are its tunable numbers, overridable in lens.yml. A motion rule (`kind="motion"`)
     takes a `lens.motion.recording.Recording` instead of a scene and runs only where a motion lists it."""
     if severity not in SEVERITY_ORDER:
@@ -77,7 +78,8 @@ def rule(id: str, *, severity: str = "error", summary: str, why: str, default_on
     def deco(fn: Callable[..., Iterable[Finding]]):
         if id in RULES and RULES[id].source != _loading_source:
             raise ConfigError(f"rule `{id}` is defined twice ({RULES[id].source} and {_loading_source})")
-        RULES[id] = Rule(id, severity, summary, why, fn, default_on, dict(options or {}), _loading_source, kind)
+        RULES[id] = Rule(id, severity, summary, why, fn, default_on, dict(options or {}), _loading_source, kind,
+                         tuple(needs))
         return fn
     return deco
 
@@ -143,6 +145,13 @@ def run_motion_rules(recording, checks: dict[str, dict], config_rules: dict | No
     for rid, opts_here in checks.items():
         if rid not in RULES or RULES[rid].kind != "motion":
             raise ConfigError(f"`{rid}` isn't a motion rule (lens rules lists them)")
+        if "truth" in RULES[rid].needs and recording.truth is None:
+            raise ConfigError(
+                f"`{rid}` judges what the app drew where, so it needs the app's truth render, and "
+                + (f"motion `{recording.spec.name}` has none" if not recording.spec.truth else "none was recorded"),
+                hint="the app must expose it: a launch argument that draws the moving thing in flat colours, one per "
+                     "kind of pixel, from the same values its real drawing uses; then name it under the motion's "
+                     "`truth:` (lens docs/motion.md, \"Truth renders\")")
         enabled, severity, opts = settings(rid, config_rules or {}, {rid: opts_here})
         if not enabled:
             continue

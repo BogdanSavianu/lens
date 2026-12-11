@@ -12,9 +12,14 @@ from .spec import MotionSpec
 
 
 def judge(path: Path, spec: MotionSpec, config_rules: dict | None = None, fail_on: str = "error",
-          filmstrip: Path | None = None) -> dict:
+          filmstrip: Path | None = None, truth: Path | None = None, truth_marks: dict | None = None) -> dict:
+    """`truth` is the app's truth render of the same motion (spec.truth), with its own phase marks when the app logs
+    them: the two runs are separate launches, so each is timed by its own."""
     t = time.monotonic()
     rec = Recording(path, spec)
+    if truth is not None:
+        from .spec import with_phases
+        rec.truth = Recording(truth, with_phases(spec, truth_marks) if truth_marks else spec)
     r = _verdict(rec, spec, config_rules, fail_on)
     r["seconds"] = round(time.monotonic() - t, 1)
     if filmstrip:

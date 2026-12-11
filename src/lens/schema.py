@@ -85,7 +85,11 @@ CONFIG = {
             "regions": {"type": "object", "additionalProperties": {"type": "object", "required": ["box"], "properties": {
                 "box": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
                 "colours": {"type": "array", "items": {"type": "string"}}, "within": {"type": "number"}}}},
-            "checks": {"type": "object", "additionalProperties": {"type": "object"}}}}},
+            "checks": {"type": "object", "additionalProperties": {"type": "object"}},
+            "truth": {"type": "object", "required": ["classes"], "properties": {
+                "args": {"type": "array", "items": {"type": "string"}},
+                "classes": {"type": "object", "additionalProperties": {"type": "string"}},
+                "within": {"type": "number"}}}}}},
     },
 }
 

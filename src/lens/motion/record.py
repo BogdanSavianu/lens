@@ -49,7 +49,19 @@ def record(config: Config, spec: MotionSpec, out: Path, log: Callable[[str], Non
     sim.set_look(look.appearance, look.contrast, look.content_size)
     args = [*config.app.base_args, *look.args, *(scene.args if scene else []), *spec.args]
     warm_up(sim, config.app.bundle, args, scene, log)
-    video = out / "video.mp4"
+    meta = {"motion": spec.name, "args": args, "screen": screen, "look": look.name, "simulator": sim.name,
+            "runtime": sim.runtime, "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    meta["run"] = _take(sim, config, spec, scene, display, args, out / "video.mp4", out / "marks.json", log)
+    if spec.truth:   # the same motion again, drawn as the app's truth render
+        meta["truth"] = _take(sim, config, spec, scene, display, [*args, *spec.truth["args"]], out / "truth.mp4",
+                              out / "truth-marks.json", log, label="truth render")
+    (out / "meta.json").write_text(json.dumps(meta, indent=1))
+    return out / "video.mp4"
+
+
+def _take(sim: Simulator, config: Config, spec: MotionSpec, scene, display, args: list[str], video: Path, marks_file: Path,
+          log: Callable[[str], None], label: str = "") -> dict:
+    """One recording: start the recorder, launch, wait out `seconds`, stop; then the phases from the app's log."""
     cmd = ["xcrun", "simctl", "io", sim.udid, "recordVideo", *sim.display_arg(display), "--codec=h264", "--force", str(video)]
     rec = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)
     started = None
@@ -64,7 +76,7 @@ def record(config: Config, spec: MotionSpec, out: Path, log: Callable[[str], Non
         rec.kill()
         raise CannotJudge(f"simctl's recorder didn't start: {' '.join(cmd)}")
     try:
-        log(f"recording {spec.name} for {spec.seconds:.0f} s: {' '.join(args)}")
+        log(f"recording {spec.name}{f' ({label})' if label else ''} for {spec.seconds:.0f} s: {' '.join(args)}")
         pid = sim.launch(config.app.bundle, args, env=scene.env if scene else None)
         launched = time.time() - started
         if scene and scene.url:
@@ -80,15 +92,11 @@ def record(config: Config, spec: MotionSpec, out: Path, log: Callable[[str], Non
             rec.kill()
     if not video.exists() or video.stat().st_size == 0:
         raise CannotJudge(f"simctl's recorder wrote nothing to {video}")
-    marks = phases_from_log(sim, config.app.bundle, spec, started) if spec.phase_log else None
-    if marks is not None:
-        (out / "marks.json").write_text(json.dumps(marks, indent=1, ensure_ascii=False))
+    if spec.phase_log:
+        marks = phases_from_log(sim, config.app.bundle, spec, started)
+        marks_file.write_text(json.dumps(marks, indent=1, ensure_ascii=False))
         log("phases from the app's log: " + (", ".join(f"{k} {v:.2f} s" for k, v in marks.items()) or "none"))
-    (out / "meta.json").write_text(json.dumps({
-        "motion": spec.name, "args": args, "screen": screen, "look": look.name, "simulator": sim.name,
-        "runtime": sim.runtime, "launched_at_s": round(launched, 2), "pid": pid,
-        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "started_epoch": started}, indent=1))
-    return video
+    return {"args": args, "launched_at_s": round(launched, 2), "pid": pid, "started_epoch": started}
 
 
 def warm_up(sim: Simulator, bundle: str, args: list[str], scene, log: Callable[[str], None], seconds: float = 8.0) -> None:

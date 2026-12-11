@@ -66,3 +66,15 @@ def test_the_filmstrip_shows_each_phase_and_the_worst_moment(tmp_path):
     assert r["verdict"] == "fail" and len(spec.phases) == 1 and len(r["findings"]) == 1
     strip = Image.open(r["filmstrip"])
     assert strip.width > 2 * 200 and strip.height > 200     # two tiles: the phase, then the jitter's worst moment
+
+
+def test_a_check_of_what_was_drawn_where_requires_the_apps_truth_render():
+    """Lens never guesses from the art what was drawn where: a motion without a truth render is refused, with what the
+    app must expose."""
+    R.load_builtins()
+    folder = FIXTURES / "motion-drink-whole-at-a-lean"
+    m = json.loads((folder / "motion.json").read_text())
+    m.pop("truth")
+    with pytest.raises(ConfigError, match="needs the app's truth render") as e:
+        judge(folder / "clip.mp4", parse("m", m, "motion.json"))
+    assert "launch argument" in e.value.hint

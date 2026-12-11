@@ -10,7 +10,10 @@ from . import video as V
 from .spec import MotionSpec
 
 
-def make(video: Path, spec: MotionSpec, region: str, start: float, end: float, dest: Path) -> Path:
+def make(video: Path, spec: MotionSpec, region: str, start: float, end: float, dest: Path,
+         truth: Path | None = None, truth_marks: dict | None = None) -> Path:
+    """`truth` (with its own marks) is cut too, at the same moment of the motion: the phase under way at `start`, as
+    far into it, in the truth render's own timeline."""
     if region not in spec.regions:
         raise ConfigError(f"`{region}` isn't a region of {spec.name} ({', '.join(spec.regions)})")
     if end <= start:
@@ -30,6 +33,17 @@ def make(video: Path, spec: MotionSpec, region: str, start: float, end: float, d
               "regions": {region: {"box": [0, 0, round(info["width"] / scale, 2), round(info["height"] / scale, 2)],
                                    "colours": w.colours, "within": w.within}},
               "checks": checks}
+    if truth is not None:
+        if not spec.truth:
+            raise ConfigError(f"{spec.name} names no truth render (truth: in lens.yml)")
+        marks = truth_marks or spec.phases
+        under = [n for n, t in spec.phases.items() if t <= start and n in marks]
+        offset = marks[under[-1]] - spec.phases[under[-1]] if under else 0.0
+        V.cut(truth, dest / "truth.mp4", V.Box(x, y, bw, bh), step, start + offset, end + offset)
+        motion["truth"] = spec.truth
+        motion["truth_phases"] = shift_phases(dict(sorted(marks.items(), key=lambda kv: kv[1])), start + offset, end + offset)
+        motion["source"]["truth"] = str(truth)
+        motion["source"]["truth_offset"] = round(offset, 3)
     (dest / "motion.json").write_text(json.dumps(motion, indent=1, ensure_ascii=False))
     if not (dest / "expect.json").exists():
         (dest / "expect.json").write_text(json.dumps(

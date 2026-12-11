@@ -66,12 +66,44 @@ The exit codes are slice 1's: 0 pass, 1 findings, 2 couldn't judge.
 Look at it before trusting a verdict: it shows whether the motion played (the drink leaning each way), which no
 number does.
 
+## Truth renders: what the app must expose
+
+Some questions can't be answered from the real render's pixels: where exactly is the drink, and is that dry glass
+or drink? The art's ink, the canvas weave, the ice, compression and a one-pixel shift all look like an answer.
+fitness-app's `cup-review.py` tried with an empty cup as a reference. Its glass and blob checks flagged every
+recording, good or bad, and the pre-fix runs scored the same as the accepted ones, so no threshold could separate
+them (2026-12-11).
+
+So Lens asks the app instead. **Checks of what was drawn where require the app to expose a truth render**: a launch
+argument that draws the moving thing in flat colours, one per kind of pixel, computed from the same values its real
+drawing uses (coverage, the share of each liquid), with nothing else over it. Lens records the motion a second time
+with that argument and judges those checks on it. A check that needs one (`needs: truth` in `lens rules`) refuses a
+motion that names none, with what the app has to add.
+
+```yaml
+    truth:
+      args: [-cupTruth, "YES"]              # the app's launch argument
+      classes: {strawberry: "#FF0000", matcha: "#00FF00", glass: "#0000FF", lid: "#FFFF00"}
+      within: 100                           # RGB distance to a class colour (flat colours sit 255 apart)
+```
+
+Rules for the app's truth render:
+- **Same values as the real drawing.** It must come from the same coverage and shares, not a separate model. Then a
+  hole in the real drawing is a hole in the truth render.
+- **Nothing in front.** No art, texture, ice or foam over the moving thing. Pixels that are something else (the straw
+  where no drink covers it) are left transparent, not given a class.
+- **A test mode only.** It is never shown to a person.
+
+fitness-app's is `-cupTruth YES` (`CupRenderer+Sim.swift`, `cupDrinkSim`'s `truth`). Every drawn frame of the truth
+render is judged, not a sample. A flaw that lasts one frame was caught or missed by where ten-a-second ticks fell.
+
 ## The checks
 
 | Rule | Measures | Calibrated on |
 |---|---|---|
 | `motion.edge-jitter` | How much the region's tracked colour grows or shrinks from one 30th of a second to the next while held (median step, after `skip_s` for the pose to arrive). Flags over 0.35 % | Column-built edges (`b52`, `b52b`): 0.50–1.40 %. Plane-built (`h52`, `h78`, `h225`, `h400`, `f-berry`, `g-berry`): 0.04–0.21 %. Agrees with fitness-app's `cup_jitter.py` on all eight |
 | `motion.settles` | The region's median grey change a tick over the last `window_s` of each phase listed. Flags over 0.08 | A resting drink: 0.03 or less. One still sloshing: 0.14 or more |
+| `motion.truth-holes` (needs truth) | In every drawn frame of the truth render: background-class pixels (dry glass) completely enclosed by the liquid classes, in pieces of at least `min_pt2` (2 pt²) | Its first live run (2026-12-11, Release) found a real flaw: 0.4 s into the shake, a sheet of strawberry floats above the drink with glass under it, also visible in the real render. Every other phase, 0 holes in 1,500 frames |
 
 Measures run at about 1.5 pixels a point. Anything comparing one moment with the next samples the recording at a fixed
 30 a second. simctl writes a frame whenever the screen changes, often repeating the last one, so raw frame-to-frame
@@ -91,6 +123,8 @@ thing's own colour is what separates them, which is what fitness-app's proven ch
 | `motion-loaded-mac` | `i78`, the same phase | be refused |
 | `motion-drink-still-sloshing` | `h78`, 1.4 s into the shake | flag `motion.settles` |
 | `motion-drink-at-rest` | `h78`, the end | stay quiet |
+| `motion-drink-sheet-over-glass` | live run, 2026-12-11, 0.4 s into the shake (with its truth render) | flag `motion.truth-holes` |
+| `motion-drink-whole-at-a-lean` | the same run held at 45° | stay quiet (the straw isn't glass) |
 
 Breaking each measure fails exactly its own fixture (checked 2026-12-11). The sloshing drink is a real moving drink,
 not a bug: no kept recording shows a drink that never sleeps.
@@ -102,7 +136,9 @@ not a bug: no kept recording shows a drink that never sleeps.
 2. **Goldens and `lens accept`** (a run's measures per phase kept as the baseline, later runs compared with it).
 3. **State traces** (`-lensTrace <area>`: the app writes its own numbers per frame). This touches the cup's code, where
    another session has uncommitted work.
-4. **The cup's own checks from `cup-review.py`** (cuts, glass through the drink, blobs, the lid) as fitness-app rules
-   in `lens/rules/`.
+4. **The rest of `cup-review.py` on the truth render.** Cuts (a wet edge up a wall taller than the floor is deep) and
+   the lid (drink shows through it only where it's against it) are next. Dark blobs need the real render compared
+   with the truth render at the same moment, so both runs must replay the same state. The script is still the
+   review until then.
 5. **The Motion view in the Mac app,** and motions in the run report (so that `lens tasks` and `lens compare` see them).
 6. **Recording on a folded or rotated screen** (Device Hub).
