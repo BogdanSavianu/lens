@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -49,11 +50,14 @@ class Requirement:
     open_for_manual: Callable[[], None] | None = None
     after: list[str] = field(default_factory=list)   # requirements that must be present first
     optional: bool = False                     # a warning, not a failure
+    # at a terminal, asks which variant to install instead of yes/no (the simulator's iOS version); returns the
+    # command, or None to skip
+    choose: Callable[[], list[str] | None] | None = None
 
     def command(self) -> str:
         if not self.fix:
             return ""
-        return self.fix[2] if self.fix[:2] == ["/bin/bash", "-c"] else " ".join(self.fix)
+        return self.fix[2] if self.fix[:2] == ["/bin/bash", "-c"] else shlex.join(self.fix)
 
 
 def _xcode() -> tuple[bool, str]:
@@ -81,12 +85,110 @@ def _first_launch() -> tuple[bool, str]:
     return ok, "done" if ok else "Xcode's first-launch setup (licence, components) hasn't run"
 
 
-def _runtime() -> tuple[bool, str]:
+def _runtimes() -> list[dict]:
     ok, out = _ok(["xcrun", "simctl", "list", "runtimes", "-j"])
+    return [r for r in json.loads(out).get("runtimes", []) if r.get("platform") == "iOS" and r.get("isAvailable")] \
+        if ok else []
+
+
+def _names(runtimes: list[dict]) -> str:
+    return ", ".join(f"{r['name']} ({r.get('buildversion', '?')})" for r in runtimes)
+
+
+def _device(name_or_udid: str) -> dict | None:
+    ok, out = _ok(["xcrun", "simctl", "list", "devices", "-j"])
     if not ok:
-        return False, "simctl didn't answer"
-    ios = [r for r in json.loads(out).get("runtimes", []) if r.get("platform") == "iOS" and r.get("isAvailable")]
-    return bool(ios), ", ".join(r["name"] for r in ios) or "no iOS simulator runtime"
+        return None
+    for rt, ds in json.loads(out).get("devices", {}).items():
+        for d in ds:
+            if d.get("isAvailable", True) and name_or_udid in (d["udid"], d["name"]):
+                return {**d, "runtime": rt.rsplit(".", 1)[-1]}
+    return None
+
+
+def _device_types() -> list[str]:
+    ok, out = _ok(["xcrun", "simctl", "list", "devicetypes", "-j"])
+    return [t["name"] for t in json.loads(out).get("devicetypes", [])] if ok else []
+
+
+def _sdk_version() -> str:
+    ok, v = _ok(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"])
+    return v if ok else "the latest"
+
+
+def _download(build: str | None) -> list[str]:
+    return ["xcodebuild", "-downloadPlatform", "iOS", *(["-buildVersion", build] if build else [])]
+
+
+def _simulator(config) -> Requirement:
+    """The simulator lens.yml names, or (without a lens.yml) any iOS runtime. Which iOS matters: an app may need an
+    older one, and some devices have a runtime of their own (the iPhone Duo's is a separate build), so at a terminal
+    Lens asks; `device.runtime` in lens.yml answers for agents and scripts."""
+    name = config.device.simulator if config is not None else None
+    wanted = getattr(config.device, "runtime", None) if config is not None else None
+
+    def check() -> tuple[bool, str]:
+        runtimes = _runtimes()
+        if name is None:
+            return bool(runtimes), _names(runtimes) or "no iOS simulator runtime"
+        d = _device(name)
+        if d:
+            return True, f"{d['name']} ({d['runtime']})"
+        detail = f"no simulator named `{name}`; iOS runtimes here: " + (_names(runtimes) or "none")
+        if runtimes and name not in _device_types():
+            detail += (f". `{name}` isn't a device model, so Lens can't create it: add it in Xcode (Window → Devices and "
+                       "Simulators), or `xcrun simctl create <name> <model>`, or put an existing simulator in lens.yml")
+        return False, detail
+
+    def have(runtimes: list[dict]) -> bool:
+        return any(wanted in (r.get("version"), r.get("buildversion")) for r in runtimes) if wanted else bool(runtimes)
+
+    def fix() -> list[str] | None:
+        """Download the runtime when it's missing; create the device when its name is a device model; else nothing
+        a command can do (a custom name needs a model chosen by a person)."""
+        runtimes = _runtimes()
+        if not have(runtimes):
+            return _download(wanted)
+        if name and name in _device_types():
+            match = [r["identifier"] for r in runtimes if wanted in (r.get("version"), r.get("buildversion"))]
+            return ["xcrun", "simctl", "create", name, name, *match[:1]]
+        return None
+
+    def choose() -> list[str] | None:
+        cmd = fix()
+        if cmd is None:
+            return None
+        if cmd[:3] == ["xcrun", "simctl", "create"] or wanted:
+            return cmd if _ask(f"Run `{shlex.join(cmd)}` now?") else None
+        sdk = _sdk_version()
+        print(f"Which iOS simulator should Lens download? (about 8 GB)\n"
+              f"  1. iOS {sdk}, the one this Xcode builds for (recommended)\n"
+              f"  2. Another iOS version or build: for an app that needs an older iOS, or a device with its own "
+              f"runtime\n  3. Not now\nChoice [1]: ", end="", file=sys.stderr, flush=True)
+        try:
+            pick = input().strip() or "1"
+            if pick == "2":
+                print("Version or build (e.g. 26.4, or 24B91016s): ", end="", file=sys.stderr, flush=True)
+                build = input().strip()
+                if build:
+                    print(f"  To keep this choice, add `runtime: {build}` under device: in lens.yml.", file=sys.stderr)
+                    return _download(build)
+                return None
+        except EOFError:
+            return None
+        return _download(None) if pick == "1" else None
+
+    cmd = fix()
+    what = (f"build {wanted}" if wanted and any(c.isalpha() for c in wanted) else f"iOS {wanted or _sdk_version()}")
+    note = ("" if cmd is None else "creates the simulator" if cmd[:3] == ["xcrun", "simctl", "create"] else
+            f"downloads about 8 GB: {what}"
+            + ("" if wanted else "; set device.runtime in lens.yml for another version or a device's own build"))
+    return Requirement("iOS simulator", "Lens runs the app on an iOS simulator" + (f" (lens.yml names `{name}`)" if name else ""),
+                       check, cmd, note,
+                       manual="" if cmd or not name else (f"add a simulator named `{name}` in Xcode (Window → Devices and "
+                                              "Simulators) or with `xcrun simctl create <name> <model>`, or name an "
+                                              "existing one in lens.yml (`xcrun simctl list devices`)"),
+                       after=["Xcode first launch"], choose=choose)
 
 
 def _which(tool: str) -> Callable[[], tuple[bool, str]]:
@@ -130,8 +232,7 @@ def requirements(config=None) -> list[Requirement]:
         Requirement("Xcode first launch", "simctl and xcodebuild refuse to run until Xcode's licence and components "
                     "are set up", _first_launch, ["sudo", "xcodebuild", "-runFirstLaunch"], "asks for your password",
                     after=["Xcode"]),
-        Requirement("iOS simulator", "Lens runs the app on an iOS simulator", _runtime,
-                    ["xcodebuild", "-downloadPlatform", "iOS"], "downloads about 8 GB", after=["Xcode first launch"]),
+        _simulator(config),
         Requirement("Swift compiler", "Lens builds two small helpers: text reading (Vision) and the Device Hub driver",
                     _xcrun_find("swiftc"), after=["Xcode"]),
         Requirement("Homebrew", "installs AXe", _which("brew"), ["/bin/bash", "-c", BREW_INSTALL],
@@ -201,7 +302,13 @@ def install(reqs: list[Requirement], log, assume_yes: bool, ask: bool) -> list[d
         cost = f" ({r.fix_note})" if r.fix_note else ""
         log(f"{r.name} is missing: {detail}.\n  Why: {r.why}.\n"
             f"  Install: {r.command()}{cost}")
-        if not (assume_yes or (ask and _ask(f"Install {r.name} now?"))):
+        if r.choose and ask and not assume_yes:
+            picked = r.choose()                 # which variant (the simulator's iOS), or None to skip
+            if picked:
+                r.fix = picked
+        else:
+            picked = r.fix if (assume_yes or (ask and _ask(f"Install {r.name} now?"))) else None
+        if not picked:
             results.append({"check": r.name, "result": "skipped", "detail": r.command()})
             done[r.name] = False
             continue

@@ -47,6 +47,7 @@ CONFIG = {
             "base_args": {"type": "array", "items": {"type": "string"}}}},
         "device": {"type": "object", "required": ["simulator"], "properties": {
             "simulator": {"type": "string"},
+            "runtime": {"type": "string"},
             "screens": {"oneOf": [{"type": "array", "items": {"type": "string"}},
                                   {"type": "object", "additionalProperties": {"type": "object", "properties": {
                                       "display": {"type": "string"},

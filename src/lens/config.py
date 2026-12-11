@@ -30,6 +30,7 @@ class App:
 @dataclass
 class Device:
     simulator: str                 # a name or a UDID
+    runtime: str | None = None     # the iOS version or build `lens setup` downloads if the simulator is missing
     screens: list[str] = field(default_factory=lambda: ["main"])
     displays: dict[str, str] = field(default_factory=dict)   # screen name → simctl --display value
     enter: dict[str, str] = field(default_factory=dict)      # screen name → shell command run before its captures
@@ -227,7 +228,8 @@ def load(path: Path | None = None) -> Config:
     for s in [*displays, *enter, *leave, *(default_screens or [])]:
         if s not in screens:
             raise ConfigError(f"device: `{s}` isn't one of device.screens ({', '.join(screens)})")
-    device = Device(simulator=str(_need(d, "simulator", "device")), screens=screens, displays=displays,
+    device = Device(simulator=str(_need(d, "simulator", "device")),
+                    runtime=str(d["runtime"]) if d.get("runtime") is not None else None, screens=screens, displays=displays,
                     enter=enter, leave=leave, default_screens=default_screens, states=states)
 
     looks: dict[str, Look] = {}

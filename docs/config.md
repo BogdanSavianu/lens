@@ -13,6 +13,10 @@ app:
 
 device:
   simulator: 652908F2-…                    # a name or a UDID (required)
+  runtime: 24B91016s                       # optional: the iOS version (27.2) or build `lens setup` downloads when the
+                                           # simulator is missing. Without it, setup asks at a terminal and otherwise
+                                           # takes the iOS this Xcode builds for. Set it when the app needs an older
+                                           # iOS or the device has a runtime of its own (the iPhone Duo's)
   screens:                                 # default [main]; a plain list of names works too
     closed: {display: "1"}                 # simctl --display; `class:0` finds a display by class (the Duo's inner)
     sideways: {display: "1", rotate: right}          # rotate: right | left | upside-down (through Device Hub)

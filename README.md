@@ -59,7 +59,7 @@ Everything Lens needs:
 | A Mac (tested on macOS 27, Apple silicon; the Mac app needs macOS 15 or later) | the simulator, Vision and the Mac app are macOS only | — |
 | Xcode (tested with 27.2; the Mac app needs Swift 6.2, so Xcode 26 at least) | the simulator, `simctl`, `xcodebuild`, the Swift compiler (Lens compiles two small helpers and the Mac app on your Mac) and `git` | you, from the App Store; `lens doctor` opens its page |
 | Xcode's first launch | `simctl` and `xcodebuild` refuse to run until Xcode's licence and components are set up | `lens setup` (`sudo xcodebuild -runFirstLaunch`, asks for your password) |
-| An iOS simulator runtime | Lens runs your app on a simulator | `lens setup` (`xcodebuild -downloadPlatform iOS`, about 8 GB) |
+| The simulator `lens.yml` names, and its iOS runtime | Lens runs your app on it | `lens setup`. A missing runtime is a download of about 8 GB, and the version matters (an app may need an older iOS, a device may need its own build), so at a terminal it asks which: the iOS this Xcode builds for, or a version or build you type. `device.runtime` in `lens.yml` answers for agents and scripts. A missing simulator named after a device model ("iPhone 17 Pro") is created |
 | uv | installs Lens and runs it | you (the line above) |
 | Python 3.12 or later, numpy, scipy, Pillow, PyYAML | Lens itself is Python | uv: it downloads its own Python when the Mac has no suitable one (macOS's `python3` is 3.9), about 200 MB with the packages |
 | Homebrew | installs AXe | `lens setup` (Homebrew's own installer, asks for your password) |
