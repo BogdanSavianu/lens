@@ -6,7 +6,7 @@
   "motion": "cup-lean"
  },
  "scale": 1.5,
- "min_frame_rate": 30.0,
+ "min_frame_rate": 20.0,
  "phases": {
   "shake": 0.0
  },

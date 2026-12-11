@@ -80,6 +80,7 @@ CONFIG = {
             "seconds": {"type": "number"}, "look": {"type": "string"}, "screen": {"type": "string"},
             "phases": {"type": "object", "additionalProperties": {"type": "number"}},
             "scale": {"type": "number"}, "min_frame_rate": {"type": "number"}, "note": {"type": "string"},
+            "expect_movement": {"type": "boolean"},
             "phase_log": {"type": "object", "required": ["file", "pattern"], "properties": {
                 "file": {"type": "string"}, "pattern": {"type": "string", "description": "a regex with (?P<phase>…)"}}},
             "regions": {"type": "object", "additionalProperties": {"type": "object", "required": ["box"], "properties": {

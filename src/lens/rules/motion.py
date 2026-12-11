@@ -24,9 +24,11 @@ def _unmarked(rec, rule: str, phase: str) -> bool:
 @rule("motion.edge-jitter", kind="motion", severity="error", summary="A held shape's edges hold still",
       why="An edge that jumps while the thing is held reads as a glitch, however small: a drink's surface drawn "
           "from simulation cells stepped a cell at a time with the phone still (fitness-app, 2026-12-10). Measured "
-          "as how much the region's tracked colour grows or shrinks from one 30th of a second to the next: a jumping "
-          "edge moves it every tick, a still or gently rippling one hardly at all.",
-      options={"region": None, "phases": [], "skip_s": 1.0, "hz": 30, "max_median_step": 0.0035, "min_px": 300})
+          "as how much the region's tracked colour grows or shrinks from one 30th of a second to the next, on average "
+          "over the held phase: a jumping edge moves it by a lot on many ticks, a still or gently rippling one by a "
+          "little. The mean, not the median: an edge that jumps on fewer than half the ticks has a median step of zero "
+          "(synthetic recordings, 2026-12-11).",
+      options={"region": None, "phases": [], "skip_s": 1.0, "hz": 30, "max_mean_step": 0.006, "min_px": 300})
 def edge_jitter(rec, opts):
     region = opts["region"]
     for phase in _phases(rec, opts):
@@ -45,14 +47,15 @@ def edge_jitter(rec, opts):
                                  "why": f"only {mean:.0f} px of the tracked colours"})
             continue
         steps = np.abs(np.diff(area)) / mean
-        med, worst = float(np.median(steps)), float(steps.max())
+        avg, worst = float(steps.mean()), float(steps.max())
         at = float(ticks[1 + int(steps.argmax())])
-        m = {"phase": phase, "ticks": len(area), "area_px": round(mean), "median_step": round(med, 4),
-             "worst_step": round(worst, 4), "worst_at_s": round(at, 2), "limit": opts["max_median_step"]}
+        m = {"phase": phase, "ticks": len(area), "area_px": round(mean), "mean_step": round(avg, 4),
+             "median_step": round(float(np.median(steps)), 4), "jumping_share": round(float((steps > 0.002).mean()), 3),
+             "worst_step": round(worst, 4), "worst_at_s": round(at, 2), "limit": opts["max_mean_step"]}
         rec.measured.append({"rule": "motion.edge-jitter", "judged": True, **m})
-        if med > opts["max_median_step"]:
+        if avg > opts["max_mean_step"]:
             yield Finding(message=f"`{region}` jitters while held in {phase}: its colour's area steps "
-                                  f"{med * 100:.2f} % a tick (median; limit {opts['max_median_step'] * 100:.2f} %), "
+                                  f"{avg * 100:.2f} % a tick on average (limit {opts['max_mean_step'] * 100:.2f} %), "
                                   f"worst {worst * 100:.1f} % at {at:.2f} s",
                           box=rec.pt_box(region), elements=[region, phase], measured=m, span=(t0, t1),
                           hint="draw the edge from something continuous (a fitted plane, an interpolated height), "

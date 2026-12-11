@@ -7,6 +7,7 @@ Nothing ever asks a question.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import shutil
 import subprocess
@@ -411,6 +412,12 @@ def cmd_judge_video(args, out: Out) -> int:
     from .motion.judge import judge
     cfg = _load(args)
     spec = _motion(cfg, args.motion, args.marks)
+    if args.rule:
+        unknown = [r for r in args.rule if r not in spec.checks]
+        if unknown:
+            raise ConfigError(f"{args.motion} doesn't list {', '.join(unknown)} (its checks: {', '.join(spec.checks)})")
+        spec = copy.copy(spec)
+        spec.checks = {rid: o for rid, o in spec.checks.items() if rid in args.rule}
     tm = json.loads(Path(args.truth_marks).read_text()) if args.truth_marks else None
     r = judge(Path(args.video), spec, cfg.rules, cfg.fail_on, filmstrip=Path(args.filmstrip) if args.filmstrip else None,
               truth=Path(args.truth) if args.truth else None, truth_marks=tm.get("bare", tm) if tm else None)
@@ -668,6 +675,7 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--marks", help="a JSON file of phase → seconds into the recording, instead of the motion's phases")
     r.add_argument("--filmstrip", help="also write the filmstrip here (a .png)")
     r.add_argument("--truth", help="the app's truth render of the same motion (checks that need it)")
+    r.add_argument("--rule", "-r", action="append", help="only this check of the motion's (repeatable)")
     r.add_argument("--truth-marks", help="the truth render's phase marks, as --marks")
     r = sub.add_parser("clip", parents=[common], help="cut part of a recording into a motion fixture")
     r.add_argument("video")

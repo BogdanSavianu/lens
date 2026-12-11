@@ -46,7 +46,9 @@ class MotionSpec:
     regions: dict[str, Watch]
     checks: dict[str, dict]
     scale: float = 3.0                    # the recording's pixels per point (3 on today's iPhones)
-    min_frame_rate: float = 30.0          # new frames a second while moving, below which a run can't be judged
+    min_frame_rate: float = 20.0          # new frames a second while moving fast, below which a run can't be judged
+                                          # (a loaded Mac: 10; healthy 50–60; an app animating at 30 on purpose: ~30)
+    expect_movement: bool = True          # false: a motion that is meant to be still (a clip of a resting drink)
     scene: str | None = None
     args: list[str] = field(default_factory=list)
     seconds: float = 10.0
@@ -58,6 +60,7 @@ class MotionSpec:
 
     def to_json(self) -> dict:
         return {"phases": self.phases, "scale": self.scale, "min_frame_rate": self.min_frame_rate, "truth": self.truth,
+                "expect_movement": self.expect_movement,
                 "regions": {n: {"box": list(w.box), "colours": w.colours, "within": w.within} for n, w in self.regions.items()},
                 "checks": self.checks}
 
@@ -94,7 +97,8 @@ def parse(name: str, d: dict, where: str) -> MotionSpec:
             if ph not in phases:
                 raise ConfigError(f"{where}.checks.{rid}.phases: `{ph}` isn't a phase ({', '.join(phases)})")
     return MotionSpec(name=name, phases=phases, regions=regions, checks={k: dict(v or {}) for k, v in checks.items()},
-                      scale=float(d.get("scale", 3.0)), min_frame_rate=float(d.get("min_frame_rate", 30.0)),
+                      scale=float(d.get("scale", 3.0)), min_frame_rate=float(d.get("min_frame_rate", 20.0)),
+                      expect_movement=bool(d.get("expect_movement", True)),
                       scene=d.get("scene"), args=[str(a) for a in d.get("args") or []],
                       seconds=float(d.get("seconds", 10.0)), look=d.get("look"), screen=d.get("screen"),
                       note=str(d.get("note", "")), phase_log=_phase_log(d.get("phase_log"), f"{where}.phase_log"),

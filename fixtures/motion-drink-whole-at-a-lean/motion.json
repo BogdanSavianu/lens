@@ -8,7 +8,7 @@
   "truth_offset": 0.023
  },
  "scale": 1.5,
- "min_frame_rate": 30.0,
+ "min_frame_rate": 20.0,
  "phases": {
   "lean 45° left": 0.0
  },

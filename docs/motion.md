@@ -38,25 +38,59 @@ motions:
 - Other keys:
   - `look` and `screen` (defaults: the first look and the default screen);
   - `scale`: pixels per point, 3 on today's iPhones;
-  - `min_frame_rate`: below it a run is refused (default 30).
+  - `min_frame_rate`: new frames a second in fast motion below which a run is refused (default 20; a loaded Mac
+    draws 10, a healthy run 50–60, an app animating at 30 on purpose about 30);
+  - `expect_movement: false` for a motion meant to be still.
 
 ## Running
 
 | Command | What it does |
 |---|---|
 | `lens run --motion cup-lean [--build]` | Warm up (one launch), record, judge. Writes `.lens/motions/<stamp>-<name>/`: `video.mp4`, `marks.json`, `result.json`, `filmstrip.png`. Globs work: `--motion 'cup-*'`. `--build`/`--install` use the motion build |
-| `lens judge-video <file> -m cup-lean [--marks marks.json] [--filmstrip out.png]` | Judge a recording that's already made. `--marks` replaces the phases (`{phase: seconds}`; cup-review's `{"bare": {...}}` works too) |
+| `lens judge-video <file> -m cup-lean [--marks marks.json] [--truth truth.mp4 --truth-marks m.json] [-r <check>] [--filmstrip out.png]` | Judge a recording that's already made. `--marks` replaces the phases (`{phase: seconds}`; cup-review's `{"bare": {...}}` works too) |
 | `lens clip <file> <name> -m cup-lean --from 8.2 --to 12.2` | Cut part of a recording into a motion fixture (the region at half size, its phases moved to the clip) |
 | `lens prove` | Proves motion fixtures with the rest |
 
 The exit codes are slice 1's: 0 pass, 1 findings, 2 couldn't judge.
+
+## Tested on
+
+Every change is tested on a matrix, never one recording (Bogdan, 2026-12-11: "work for a lot of situations").
+
+- **Synthetic recordings** (`tests/test_motion_synthetic.py`, 45 cases). Frames are drawn with numpy and encoded to
+  H.264 by Lens's own video tool (`lens-video encode`), so each situation is a real recording:
+  - jitter against ripples at 30, 60 and 120 fps, and at uneven intervals;
+  - four writes per drawn frame;
+  - a loaded Mac's 10 fps, which is refused;
+  - an app animating at 30 fps on purpose, which is judged;
+  - a still screen, phases past the end, a colour the region never shows, 2x scale, a region past the screen's edge;
+  - a decaying slosh against an endless one;
+  - a one-frame hole at eight timing offsets;
+  - holes enclosed in strawberry or matcha, open to the top, a single pixel, and a transparent straw.
+- **fitness-app's nine kept recordings.** Verdicts unchanged through every measure change.
+- **Seven live states of the cup with truth renders** (2026-12-11): 78 kcal, thin 52, your day 225, strawberry only
+  300, mid 400, both closed 500, and your day in dark mode. All judged; none refused. Every state flags glass through
+  the drink mid-shake:
+  - thin slivers 4–8 pt wide at 78, 52, 225 and dark (the floating-sheet flaw);
+  - a 14 pt pocket inside the strawberry at 300;
+  - pockets 31–64 pt wide ringed by matcha sheets in the full cups (400, 500).
+
+  Whether the big pockets are flaws or air a hard shake traps is a design call.
+
+The matrix found five flaws in Lens itself, all fixed:
+1. Movement measured between frames in a window depended on the frame rate (30 fps read as "nothing moved").
+2. Grey missed equal-brightness colour changes.
+3. Colour change counted compression noise.
+4. The median step missed jitter on under half the ticks.
+5. A 30 new-frames-a-second floor refused apps that animate at 30 fps on purpose (now 20).
 
 ## Runs Lens refuses (exit 2), never passes
 
 - **Drawn too slowly.** Lens counts new frames a second wherever a region moves fast. Healthy runs draw 50–60. A loaded
   Mac drew 10 (fitness-app's `i78`, 2026-12-10), and so did a Debug build whose cup solver ran at 37 % of real time
   (2026-12-11). A frozen frame can't jitter, so such a run proves nothing.
-- **Nothing moved** from the first phase on: the motion didn't play.
+- **Nothing moved** from the first phase on: the motion didn't play. A motion that is meant to be still says
+  `expect_movement: false`.
 - **No check could judge anything.** For example, the app never marked the phases: a first launch on a just-booted
   simulator stalled fitness-app for 30 s, and its script ran every phase at once before it drew (2026-12-11).
 - Before recording, Lens launches the app once, then waits up to 30 s for the Mac's load to fall under its core
@@ -101,11 +135,13 @@ render is judged, not a sample. A flaw that lasts one frame was caught or missed
 
 | Rule | Measures | Calibrated on |
 |---|---|---|
-| `motion.edge-jitter` | How much the region's tracked colour grows or shrinks from one 30th of a second to the next while held (median step, after `skip_s` for the pose to arrive). Flags over 0.35 % | Column-built edges (`b52`, `b52b`): 0.50–1.40 %. Plane-built (`h52`, `h78`, `h225`, `h400`, `f-berry`, `g-berry`): 0.04–0.21 %. Agrees with fitness-app's `cup_jitter.py` on all eight |
-| `motion.settles` | The region's median grey change a tick over the last `window_s` of each phase listed. Flags over 0.08 | A resting drink: 0.03 or less. One still sloshing: 0.14 or more |
+| `motion.edge-jitter` | How much the region's tracked colour grows or shrinks from one 30th of a second to the next while held: the **mean** step, after `skip_s` for the pose to arrive. Flags over 0.6 %. The mean, not the median: an edge that jumps on fewer than half the ticks has a median of zero | Column-built edges (`b52`, `b52b`): 0.97–2.1 %. Plane-built (six kept runs, seven live states): 0.06–0.46 %. Synthetic jumps averaging 1.3 px a frame: 1.1 %; a 0.3 px shimmer passes (the floor) |
+| `motion.settles` | The region's median colour change a tick (each channel less 4 levels of compression noise) over the last `window_s` of each phase listed. Flags over 0.08 | A resting drink: 0.00–0.04. One still sloshing: 0.8. Synthetic: a decaying slosh passes, an endless one flags |
 | `motion.truth-holes` (needs truth) | In every drawn frame of the truth render: background-class pixels (dry glass) completely enclosed by the liquid classes, in pieces of at least `min_pt2` (2 pt²) | Its first live run (2026-12-11, Release) found a real flaw: 0.4 s into the shake, a sheet of strawberry floats above the drink with glass under it, also visible in the real render. Every other phase, 0 holes in 1,500 frames |
 
-Measures run at about 1.5 pixels a point. Anything comparing one moment with the next samples the recording at a fixed
+Measures run at about 1.5 pixels a point. Change is measured in colour, with each channel's compression noise taken
+off (a red drink moving over an equally bright lilac barely changes in grey). Movement compares what was on screen
+at two moments 100 ms apart, whatever the frame rate, and counts pixels changing by over 12 levels. Anything comparing one moment with the next samples the recording at a fixed
 30 a second. simctl writes a frame whenever the screen changes, often repeating the last one, so raw frame-to-frame
 steps depend on how busy the Mac was.
 

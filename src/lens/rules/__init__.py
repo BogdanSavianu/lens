@@ -148,10 +148,12 @@ def run_motion_rules(recording, checks: dict[str, dict], config_rules: dict | No
         if "truth" in RULES[rid].needs and recording.truth is None:
             raise ConfigError(
                 f"`{rid}` judges what the app drew where, so it needs the app's truth render, and "
-                + (f"motion `{recording.spec.name}` has none" if not recording.spec.truth else "none was recorded"),
-                hint="the app must expose it: a launch argument that draws the moving thing in flat colours, one per "
-                     "kind of pixel, from the same values its real drawing uses; then name it under the motion's "
-                     "`truth:` (lens docs/motion.md, \"Truth renders\")")
+                + (f"motion `{recording.spec.name}` has none" if not recording.spec.truth else "none was given"),
+                hint=("the app must expose it: a launch argument that draws the moving thing in flat colours, one per "
+                      "kind of pixel, from the same values its real drawing uses; then name it under the motion's "
+                      "`truth:` (lens docs/motion.md, \"Truth renders\")") if not recording.spec.truth else
+                     ("record with `lens run --motion` (it records the truth render too), pass `--truth <video>`, or "
+                      "leave this check out with `--rule`"))
         enabled, severity, opts = settings(rid, config_rules or {}, {rid: opts_here})
         if not enabled:
             continue

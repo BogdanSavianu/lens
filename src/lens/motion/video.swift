@@ -9,6 +9,8 @@
 //       --crop is in the file's pixels; --step n averages n × n blocks.
 //   lens-video cut <file> <out.mp4> [--crop x,y,w,h] [--step n] [--from s] [--to s]
 //       the same frames, timestamps kept (shifted to start at 0), as H.264 at a high bitrate.
+//   lens-video encode <out.mp4> <width> <height>
+//       frames from stdin in `frames`' format (no header line) into a video: tests build recordings with it.
 import AVFoundation
 import CoreVideo
 import Foundation
@@ -124,18 +126,23 @@ func frames(_ path: String, _ o: Options) async {
     })
 }
 
-func cut(_ path: String, _ dest: String, _ o: Options) async {
-    var opts = o
-    opts.gray = false
-    let url = URL(fileURLWithPath: dest)
-    try? FileManager.default.removeItem(at: url)
-    guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { fail("can't write \(dest)") }
+/// H.264 out, each frame at its own time (variable frame rate kept).
+final class Writer {
+    let writer: AVAssetWriter
     var input: AVAssetWriterInput!
     var adaptor: AVAssetWriterInputPixelBufferAdaptor!
-    var w = 0, h = 0, dw = 0
+    var w = 0, h = 0, srcWidth = 0
     var first: Double? = nil
-    await decode(path, opts, header: { ow, oh, _ in
-        dw = ow; w = ow - ow % 2; h = oh - oh % 2      // H.264 wants even sizes
+
+    init(_ dest: String) {
+        let url = URL(fileURLWithPath: dest)
+        try? FileManager.default.removeItem(at: url)
+        guard let wr = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { fail("can't write \(dest)") }
+        writer = wr
+    }
+
+    func start(width: Int, height: Int) {
+        srcWidth = width; w = width - width % 2; h = height - height % 2      // H.264 wants even sizes
         input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h,
             AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: w * h * 24, AVVideoMaxKeyFrameIntervalKey: 30]])
@@ -146,7 +153,10 @@ func cut(_ path: String, _ dest: String, _ o: Options) async {
         writer.add(input)
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
-    }, frame: { pts, _, bytes in
+    }
+
+    /// One RGB frame, `srcWidth` pixels a row.
+    func append(_ pts: Double, _ bytes: [UInt8]) {
         if first == nil { first = pts }
         guard let pool = adaptor.pixelBufferPool else { fail("no pixel buffer pool") }
         var pb: CVPixelBuffer?
@@ -157,27 +167,58 @@ func cut(_ path: String, _ dest: String, _ o: Options) async {
         let row = CVPixelBufferGetBytesPerRow(px)
         for y in 0..<h {
             for x in 0..<w {
-                let s = (y * dw + x) * 3, d = y * row + x * 4
+                let s = (y * srcWidth + x) * 3, d = y * row + x * 4
                 base[d] = bytes[s + 2]; base[d + 1] = bytes[s + 1]; base[d + 2] = bytes[s]; base[d + 3] = 255
             }
         }
         CVPixelBufferUnlockBaseAddress(px, [])
         while !input.isReadyForMoreMediaData { usleep(1000) }
         adaptor.append(px, withPresentationTime: CMTime(seconds: pts - first!, preferredTimescale: 6000))
-    })
-    guard input != nil else { fail("no frames in the range") }
-    input.markAsFinished()
-    await writer.finishWriting()
-    if writer.status != .completed { fail("writing \(dest) failed: \(writer.error?.localizedDescription ?? "?")") }
+    }
+
+    func finish(_ dest: String) async {
+        guard input != nil else { fail("no frames to write") }
+        input.markAsFinished()
+        await writer.finishWriting()
+        if writer.status != .completed { fail("writing \(dest) failed: \(writer.error?.localizedDescription ?? "?")") }
+    }
+}
+
+func cut(_ path: String, _ dest: String, _ o: Options) async {
+    var opts = o
+    opts.gray = false
+    let out = Writer(dest)
+    await decode(path, opts, header: { ow, oh, _ in out.start(width: ow, height: oh) },
+                 frame: { pts, _, bytes in out.append(pts, bytes) })
+    await out.finish(dest)
+}
+
+/// Frames from stdin, as `frames` writes them (an 8-byte double, then width × height × 3 RGB bytes), into a video:
+/// how tests build recordings of any situation.
+func encode(_ dest: String, _ width: Int, _ height: Int) async {
+    let out = Writer(dest)
+    out.start(width: width, height: height)
+    let size = 8 + width * height * 3
+    let input = FileHandle.standardInput
+    while true {
+        let chunk = input.readData(ofLength: size)
+        if chunk.count < size { break }
+        let pts = chunk.prefix(8).withUnsafeBytes { $0.loadUnaligned(as: Double.self) }
+        out.append(pts, [UInt8](chunk.dropFirst(8)))
+    }
+    await out.finish(dest)
 }
 
 let args = CommandLine.arguments
-guard args.count >= 3 else { fail("usage: lens-video info|frames|cut <file> …") }
+guard args.count >= 3 else { fail("usage: lens-video info|frames|cut|encode <file> …") }
 switch args[1] {
 case "info": await info(args[2])
 case "frames": await frames(args[2], parse(args.dropFirst(3)))
 case "cut":
     guard args.count >= 4 else { fail("usage: lens-video cut <file> <out.mp4> …") }
     await cut(args[2], args[3], parse(args.dropFirst(4)))
+case "encode":
+    guard args.count >= 5, let w = Int(args[3]), let h = Int(args[4]) else { fail("usage: lens-video encode <out.mp4> <width> <height>") }
+    await encode(args[2], w, h)
 default: fail("unknown command \(args[1])")
 }
